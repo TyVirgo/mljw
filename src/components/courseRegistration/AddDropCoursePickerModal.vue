@@ -32,7 +32,11 @@ import {
   estimateCourseFee,
   boostPlanRemainingFromDrops,
   consumePlanRemaining,
+  resolvePaidExcessCapForCourse,
+  consumePaidExcessRemaining,
 } from '../../data/courseRegistration/addDropFeeRates.js'
+import { getWhitelistGradExcessPaidElectiveConfig } from '../../data/courseRegistration/supplementListQueue.js'
+import { getCurrentStudent } from '../../data/mockCurrentStudent.js'
 import { resolveSchoolElectiveCategory } from '../../data/courseRegistration/selectableCourses.js'
 import { studentConfirmedCourses } from '../../data/courseRegistration/studentRegistrationStore.js'
 import { formatGradeToZh } from '../../data/courseRegistration/studentTranscript.js'
@@ -911,15 +915,32 @@ const selectedFeeEstimate = computed(() => {
   if (feeAction !== 'Add' && feeAction !== 'Retake') return null
   let remaining = planRemainingForFee()
   let billable = 0
+  const studentId = getCurrentStudent()?.studentId
+  const paidConfig = studentId ? getWhitelistGradExcessPaidElectiveConfig(studentId) : null
+  let paidRemaining = paidConfig
+    ? {
+        ge: Math.max(0, Number(paidConfig.geCredits) || 0),
+        me: Math.max(0, Number(paidConfig.meCredits) || 0),
+      }
+    : null
   for (const row of rows) {
+    const paidOpts =
+      feeAction === 'Add' && paidConfig
+        ? resolvePaidExcessCapForCourse(paidConfig, row.course, paidRemaining)
+        : { paidExcessCap: null, paidMeCategoryKeys: null }
     const fee = estimateCourseFee({
       action: feeAction,
       course: row.course,
       planRemaining: remaining,
       eligibilitySource: row.course?.eligibilitySource || '',
+      paidExcessCap: paidOpts.paidExcessCap,
+      paidMeCategoryKeys: paidOpts.paidMeCategoryKeys,
     })
     billable += Number(fee?.billableCredits) || 0
     remaining = consumePlanRemaining(remaining, row.course, fee.billableCredits)
+    if (feeAction === 'Add' && paidRemaining) {
+      paidRemaining = consumePaidExcessRemaining(paidRemaining, row.course, fee.billableCredits)
+    }
   }
   return { billableCredits: billable }
 })
@@ -1859,11 +1880,20 @@ function seatStatusClass(row) {
 }
 
 function buildConfirmPayload(row) {
+  const feeAction = feeActionForEstimate()
+  const studentId = getCurrentStudent()?.studentId
+  const paidConfig = studentId ? getWhitelistGradExcessPaidElectiveConfig(studentId) : null
+  const paidOpts =
+    feeAction === 'Add' && paidConfig
+      ? resolvePaidExcessCapForCourse(paidConfig, row.course)
+      : { paidExcessCap: null, paidMeCategoryKeys: null }
   const fee = estimateCourseFee({
-    action: feeActionForEstimate(),
+    action: feeAction,
     course: row.course,
     planRemaining: planRemainingForFee(),
     eligibilitySource: row.course?.eligibilitySource || '',
+    paidExcessCap: paidOpts.paidExcessCap,
+    paidMeCategoryKeys: paidOpts.paidMeCategoryKeys,
   })
   return {
     courseId: row.course.id || row.course.code,

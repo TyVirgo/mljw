@@ -6,7 +6,11 @@ import { entryHasActivePermission, getSupplementEntry } from './supplementListQu
 import { getCampusCreditBypassExtra } from './registrationRuleSettings.js'
 import { normalizeRegistrationType } from './registrationTypes.js'
 import {
+  getGraduationGeBars,
+  getGraduationMeBars,
   getProgrammeCreditProgress,
+  getTermGeCategoryBars,
+  getTermGeElectiveCategoryBars,
   resolveAddDropFeeCategoryKey,
   sumConfirmedCreditsByKind,
 } from './studentRegistrationContext.js'
@@ -364,7 +368,10 @@ export function evaluateTermCreditGate({
  * @returns {'Approved'|'Rejected'|'PartiallyApproved'|'Pending'}
  */
 export function summarizeLineDecisions(items = []) {
-  const decisions = (items || []).map((i) => String(i.lineDecision || i.decision || 'pending'))
+  // 增量 ce：已取消行不参与整单终态（与学分投影排除口径一致）
+  const decisions = (items || [])
+    .map((i) => String(i.lineDecision || i.decision || 'pending'))
+    .filter((d) => d !== 'cancelled')
   if (!decisions.length) return 'Pending'
   const approved = decisions.filter((d) => d === 'approved').length
   const rejected = decisions.filter((d) => d === 'rejected').length
@@ -724,7 +731,82 @@ export const DEMO_TERM_MANDATORY_CREDIT_MAX = 9
  *   dropCourses?: object[], addCourses?: object[],
  * }} [opts]
  */
+/**
+ * 克隆 bars 并按 key 加减已选（增量 cf：GE/ME 细化跟手）
+ * @param {Array<{ key: string, current?: number, max?: number, labelKey?: string }>} bars
+ * @param {Record<string, number>} deltas key → 学分差量
+ */
+function projectCategoryBars(bars, deltas) {
+  return (bars || []).map((bar) => {
+    const key = String(bar?.key || '')
+    const delta = Number(deltas?.[key]) || 0
+    const current = Math.max(0, (Number(bar?.current) || 0) + delta)
+    const max = Math.max(0, Number(bar?.max) || 0)
+    return {
+      ...bar,
+      current,
+      max,
+      tone: toneForSelectedRequired(current, max),
+    }
+  })
+}
+
+/**
+ * 按拟加/拟退课累计 GE/ME 子类差量
+ * @param {object[]} dropCourses
+ * @param {object[]} addCourses
+ * @returns {{ ge: Record<string, number>, me: Record<string, number> }}
+ */
+function buildCategoryCreditDeltas(dropCourses = [], addCourses = []) {
+  /** @type {Record<string, number>} */
+  const ge = {}
+  /** @type {Record<string, number>} */
+  const me = {}
+  /**
+   * @param {object|null|undefined} course
+   * @param {1|-1} sign
+   */
+  function apply(course, sign) {
+    const enriched = enrichCourseForCreditStrip(course)
+    if (!enriched) return
+    const credits = Number(enriched.credits) || 0
+    if (!credits) return
+    const bucket = resolveAddDropCreditStripBucket(enriched)
+    if (bucket === 'GE') {
+      const key = resolveAddDropFeeCategoryKey(enriched) || 'science'
+      ge[key] = (ge[key] || 0) + sign * credits
+      return
+    }
+    if (bucket === 'ME') {
+      const key = resolveAddDropFeeCategoryKey(enriched) || 'ordinary'
+      me[key] = (me[key] || 0) + sign * credits
+    }
+  }
+  for (const c of dropCourses) apply(c, -1)
+  for (const c of addCourses) apply(c, 1)
+  return { ge, me }
+}
+
+/**
+ * 构建学分条右侧 GE/ME 细化（学期套 + 毕业套）
+ * @param {object[]} dropCourses
+ * @param {object[]} addCourses
+ */
+export function buildAddDropStripCategoryDetail(dropCourses = [], addCourses = []) {
+  const deltas = buildCategoryCreditDeltas(dropCourses, addCourses)
+  const termGeBars = projectCategoryBars(getTermGeElectiveCategoryBars(), deltas.ge)
+  const gradGeBars = projectCategoryBars(getGraduationGeBars(), deltas.ge)
+  const termMeBars = projectCategoryBars(getTermGeCategoryBars(), deltas.me)
+  const gradMeBars = projectCategoryBars(getGraduationMeBars(), deltas.me)
+  return {
+    ge: { termBars: termGeBars, gradBars: gradGeBars },
+    me: { termBars: termMeBars, gradBars: gradMeBars },
+  }
+}
+
 export function buildAddDropTermCreditStrip(opts = {}) {
+  const dropCourses = opts.dropCourses || []
+  const addCourses = opts.addCourses || []
   let ge = Math.max(0, Number(opts.geCurrent) || 0)
   let me = Math.max(0, Number(opts.meCurrent) || 0)
   let gradGe = Math.max(0, Number(opts.gradGeCurrent) || 0)
@@ -765,8 +847,8 @@ export function buildAddDropTermCreditStrip(opts = {}) {
     }
   }
 
-  for (const c of opts.dropCourses || []) apply(c, -1)
-  for (const c of opts.addCourses || []) apply(c, 1)
+  for (const c of dropCourses) apply(c, -1)
+  for (const c of addCourses) apply(c, 1)
 
   return {
     gradGe: {
@@ -811,6 +893,8 @@ export function buildAddDropTermCreditStrip(opts = {}) {
      * @deprecated 展示已拆为 termTotalSelected / gradTotalSelected；保留等于学期总以兼容旧读方
      */
     totalSelected: { current: ge + me + mandatory, tone: 'is-neutral' },
+    /** 增量 cf：右栏 GE/ME 细化（学期套+毕业套），与上列投影同源跟手 */
+    categoryDetail: buildAddDropStripCategoryDetail(dropCourses, addCourses),
   }
 }
 

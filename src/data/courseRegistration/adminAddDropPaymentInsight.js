@@ -17,6 +17,7 @@ import {
   computeSstAmount,
 } from './addDropFeeRates.js'
 import { buildAddDropPlanRemaining } from './studentRegistrationContext.js'
+import { getWhitelistGradExcessPaidElectiveConfig } from './supplementListQueue.js'
 import {
   parseBatchDateTime,
   formatLocalDateTimeWithSeconds,
@@ -323,6 +324,7 @@ function resolveBillFeeEstimate(app) {
       { ...app, items: filterApprovedAddDropItems(app) },
       buildAddDropPlanRemaining(app.studentId),
       app.studentCategory || 'Local',
+      getWhitelistGradExcessPaidElectiveConfig(app.studentId),
     )
   }
   return app?.feeEstimate || null
@@ -780,8 +782,20 @@ export function canRemindPayment(app, _now = Date.now()) {
   return true
 }
 
+/**
+ * 历史「缴费延期」：仅待缴且已逾期（增量 bp：含部分通过；未逾期不出入口）
+ * @param {object|null|undefined} app
+ * @param {number} [now]
+ * @returns {boolean}
+ */
 export function canRegeneratePaymentOrder(app, now = Date.now()) {
-  if (!app || app.status !== 'Approved' || app.billStatus !== 'pending') return false
+  if (
+    !app ||
+    (app.status !== 'Approved' && app.status !== 'PartiallyApproved') ||
+    app.billStatus !== 'pending'
+  ) {
+    return false
+  }
   const info = getPaymentRemainingInfo(app, now)
   return info.kind === 'overdue'
 }
@@ -816,9 +830,10 @@ export function buildPaymentRemindDraft(app, t) {
 }
 
 /**
- * 延期该申请下全部未缴课截止；演示语义「重新生成订单」
- * @param {string} appId
+ * 延期该申请下全部未缴课截止（增量 bp：缴费时间延期；演示原称「重新生成订单」）
+ * @param {string} appId 申请主键 id
  * @param {string} newDueAt 本地 YYYY-MM-DD HH:mm:ss
+ * @returns {{ ok: boolean, reason?: string, paymentDueAt?: string }}
  */
 export function regenerateApplicationPaymentOrder(appId, newDueAt) {
   const due = String(newDueAt || '').trim()
@@ -833,7 +848,11 @@ export function regenerateApplicationPaymentOrder(appId, newDueAt) {
   const idx = addDropApprovalQueue.value.findIndex((a) => a.id === appId)
   if (idx < 0) return { ok: false, reason: 'not_found' }
   const app = addDropApprovalQueue.value[idx]
-  if (app.status !== 'Approved' || app.billStatus !== 'pending') {
+  // 增量 bp：已通过或部分通过 + 待缴 均可延期写回
+  if (
+    (app.status !== 'Approved' && app.status !== 'PartiallyApproved') ||
+    app.billStatus !== 'pending'
+  ) {
     return { ok: false, reason: 'bad_status' }
   }
 

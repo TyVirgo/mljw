@@ -80,12 +80,16 @@ function remainingForTypeCategory(planRemaining, type, _categoryKey) {
  *   meCategory?: Record<string, number>,
  * }} [opts.planRemaining] 毕业总分剩余（非学期；子类桶仅兼容）
  * @param {string} [opts.eligibilitySource] prior_drop | deferment_gap
+ * @param {number|null} [opts.paidExcessCap] 白名单剩余付费额度；有值则封顶计费学分
+ * @param {string[]|null} [opts.paidMeCategoryKeys] 白名单允许的 ME 类别；有值且未命中则不计超毕业付费
  */
 export function estimateCourseFee({
   action,
   course,
   planRemaining = {},
   eligibilitySource = '',
+  paidExcessCap = null,
+  paidMeCategoryKeys = null,
 }) {
   if (!course || action === 'Drop') {
     return {
@@ -118,13 +122,30 @@ export function estimateCourseFee({
     } else if (type === 'ME') {
       const rem = remainingForTypeCategory(planRemaining, 'ME', categoryKey)
       billableCredits = Math.max(0, credits - rem)
-      reason = billableCredits > 0 ? 'me_graduation_total_excess' : 'plan_covered'
+      // 增量 bo：白名单限定 ME 类别时，未命中不计超毕业付费
+      if (
+        billableCredits > 0 &&
+        Array.isArray(paidMeCategoryKeys) &&
+        paidMeCategoryKeys.length > 0 &&
+        !paidMeCategoryKeys.includes(categoryKey)
+      ) {
+        billableCredits = 0
+        reason = 'plan_covered'
+      } else {
+        reason = billableCredits > 0 ? 'me_graduation_total_excess' : 'plan_covered'
+      }
     } else if (eligibilitySource === 'prior_drop' || eligibilitySource === 'deferment_gap') {
       billableCredits = 0
       reason = 'plan_covered'
     } else {
       billableCredits = 0
       reason = 'plan_covered'
+    }
+    // 增量 bo：有白名单付费额度时，超毕业计费不得超过开通额度
+    if (billableCredits > 0 && paidExcessCap != null) {
+      const cap = Math.max(0, Number(paidExcessCap) || 0)
+      billableCredits = Math.min(billableCredits, cap)
+      if (billableCredits <= 0) reason = 'plan_covered'
     }
   }
 
@@ -141,6 +162,57 @@ export function estimateCourseFee({
     courseCode: course.code || '',
     courseName: course.name || course.code || '',
   }
+}
+
+/**
+ * 从白名单配置取本课可用付费封顶与 ME 类别
+ * @param {object|null|undefined} paidConfig getWhitelistGradExcessPaidElectiveConfig 结果
+ * @param {object} course
+ * @param {{ ge?: number, me?: number }} [paidRemaining] 多课逐课扣减后的剩余额度
+ */
+export function resolvePaidExcessCapForCourse(paidConfig, course, paidRemaining = null) {
+  if (!paidConfig) {
+    return { paidExcessCap: null, paidMeCategoryKeys: null }
+  }
+  const type = String(course?.type || '').toUpperCase()
+  const remBag = paidRemaining || {
+    ge: Number(paidConfig.geCredits) || 0,
+    me: Number(paidConfig.meCredits) || 0,
+  }
+  if (type === 'GE') {
+    return {
+      paidExcessCap: Math.max(0, Number(remBag.ge) || 0),
+      paidMeCategoryKeys: null,
+    }
+  }
+  if (type === 'ME') {
+    return {
+      paidExcessCap: Math.max(0, Number(remBag.me) || 0),
+      paidMeCategoryKeys: Array.isArray(paidConfig.meCategoryKeys)
+        ? paidConfig.meCategoryKeys
+        : [],
+    }
+  }
+  return { paidExcessCap: 0, paidMeCategoryKeys: null }
+}
+
+/**
+ * 计费后扣减白名单剩余付费额度
+ * @param {{ ge: number, me: number }} paidRemaining
+ * @param {object} course
+ * @param {number} billableCredits
+ */
+export function consumePaidExcessRemaining(paidRemaining, course, billableCredits) {
+  const next = {
+    ge: Math.max(0, Number(paidRemaining?.ge) || 0),
+    me: Math.max(0, Number(paidRemaining?.me) || 0),
+  }
+  const used = Math.max(0, Number(billableCredits) || 0)
+  if (used <= 0) return next
+  const type = String(course?.type || '').toUpperCase()
+  if (type === 'GE') next.ge = Math.max(0, next.ge - used)
+  if (type === 'ME') next.me = Math.max(0, next.me - used)
+  return next
 }
 
 /**
@@ -172,11 +244,13 @@ function courseFromApplicationLine(line) {
  * @param {object|null|undefined} app
  * @param {object} [planRemaining] 毕业 GE/ME 剩余
  * @param {string} [studentCategory]
+ * @param {object|null} [paidConfig] 白名单超毕业选修付费额度；有则封顶计费学分
  */
 export function buildFeeEstimateFromApplicationItems(
   app,
   planRemaining = {},
   studentCategory = 'Local',
+  paidConfig = null,
 ) {
   const items = app?.items || []
   const dropLines = items.filter((i) => i?.action === 'Drop')
@@ -192,19 +266,34 @@ export function buildFeeEstimateFromApplicationItems(
   let remaining = dropLines.length
     ? boostPlanRemainingFromDrops(planRemaining, dropLines.map(courseFromApplicationLine).filter(Boolean))
     : clonePlanRemaining(planRemaining)
+  let paidRemaining = paidConfig
+    ? {
+        ge: Math.max(0, Number(paidConfig.geCredits) || 0),
+        me: Math.max(0, Number(paidConfig.meCredits) || 0),
+      }
+    : null
   const lines = []
   for (const { line, feeAction } of billLines) {
     const course = courseFromApplicationLine(line)
     if (!course) continue
+    const paidOpts =
+      feeAction === 'Add' && paidConfig
+        ? resolvePaidExcessCapForCourse(paidConfig, course, paidRemaining)
+        : { paidExcessCap: null, paidMeCategoryKeys: null }
     const fee = estimateCourseFee({
       action: feeAction,
       course,
       planRemaining: remaining,
       eligibilitySource: course.eligibilitySource || app?.eligibilitySource || '',
+      paidExcessCap: paidOpts.paidExcessCap,
+      paidMeCategoryKeys: paidOpts.paidMeCategoryKeys,
     })
     lines.push(fee)
     if (feeAction === 'Add') {
       remaining = consumePlanRemaining(remaining, course, fee.billableCredits)
+      if (paidRemaining) {
+        paidRemaining = consumePaidExcessRemaining(paidRemaining, course, fee.billableCredits)
+      }
     }
   }
   return attachSstToFeeEstimate(

@@ -47,12 +47,16 @@ import {
   sumRetakeFullBillableCredits,
 } from './addDropFeeRates.js'
 import { buildAddDropPlanRemaining } from './studentRegistrationContext.js'
+import { getWhitelistGradExcessPaidElectiveConfig } from './supplementListQueue.js'
 
 /** 行决策为通过（缺省在已通过整单时视为通过） */
 function isApprovedLineDecision(item, status) {
   const d = String(item?.lineDecision || '').trim()
   if (d === 'approved') return true
-  if (d === 'rejected' || d === 'update_required' || d === 'pending') return false
+  // 增量 ce：已取消不计通过
+  if (d === 'rejected' || d === 'update_required' || d === 'pending' || d === 'cancelled') {
+    return false
+  }
   return status === 'Approved'
 }
 
@@ -96,6 +100,7 @@ function buildPostDecisionFeePatch(app, approvedItems) {
     { ...app, items: approvedItems },
     buildAddDropPlanRemaining(app.studentId),
     app.studentCategory || 'Local',
+    getWhitelistGradExcessPaidElectiveConfig(app.studentId),
   )
   return {
     feeEstimate,
@@ -384,6 +389,20 @@ const initialQueue = [
         fee: 550,
         lineDecision: 'approved',
         lineComment: '成绩与课表核对无误，同意重修。',
+      },
+      // 增量 ce：学生重提取消行永久保留，详情/审批只读「已取消」
+      {
+        action: 'Retake',
+        courseCode: 'STAT201',
+        courseName: 'Probability',
+        credits: 3,
+        type: 'CORE',
+        section: '01',
+        time: 'Mon 10:00–12:00',
+        retakeGrade: 'F',
+        fee: 0,
+        lineDecision: 'cancelled',
+        lineComment: '',
       },
     ],
     schedule: [],
@@ -893,11 +912,14 @@ export function approveAddDropApplication(id, comment = '', generateBill = true,
       lineDecisions?.[approvalKey] ??
       lineDecisions?.[bareKey] ??
       lineDecisions?.[item.courseCode]
-    const decision = fromMap || item.lineDecision || 'approved'
+    const decision = String(fromMap || item.lineDecision || 'approved').trim()
+    // 增量 bq/ce：保留已取消；其余仅通过 / 不通过 → 展示已结束
+    let resolved = 'approved'
+    if (decision === 'cancelled') resolved = 'cancelled'
+    else if (decision === 'rejected') resolved = 'rejected'
     return {
       ...item,
-      // 仅通过 / 不通过（无驳回）→ 展示已结束
-      lineDecision: decision === 'rejected' ? 'rejected' : 'approved',
+      lineDecision: resolved,
       // 行级评价意见写入课行
       lineComment: resolveLineCommentFromOptions(lineComments, item, idx),
     }
@@ -1141,6 +1163,7 @@ export function ensureApplicationDetailCredits(app) {
       { ...base, items: filterApprovedAddDropItems(base) },
       buildAddDropPlanRemaining(base.studentId),
       base.studentCategory || 'Local',
+      getWhitelistGradExcessPaidElectiveConfig(base.studentId),
     )
   }
 
@@ -1224,9 +1247,12 @@ export function requestAddDropUpdate(id, comment = '', options = {}) {
       lineDecisions?.[bareKey] ??
       lineDecisions?.[item.courseCode]
     const raw = String(fromMap || item.lineDecision || 'update_required')
-    // 允许通过 / 不通过 / 驳回；未知值按驳回
+    // 允许通过 / 不通过 / 驳回 / 已取消；未知值按驳回
     const decision =
-      raw === 'approved' || raw === 'rejected' || raw === 'update_required'
+      raw === 'approved' ||
+      raw === 'rejected' ||
+      raw === 'update_required' ||
+      raw === 'cancelled'
         ? raw
         : 'update_required'
     return {
@@ -1341,10 +1367,12 @@ export function saveAddDropApprovalDraft(id, options = {}) {
     const comment = resolveLineCommentFromOptions(lineComments, item, idx)
     return {
       ...item,
+      // 增量 bq：草稿亦保留 cancelled
       lineDecision:
         decision === 'approved' ||
         decision === 'rejected' ||
-        decision === 'update_required'
+        decision === 'update_required' ||
+        decision === 'cancelled'
           ? decision
           : item.lineDecision || 'pending',
       lineComment: comment,
@@ -1878,20 +1906,26 @@ export function resubmitStudentAddDropApplication(id, items = [], options = {}) 
   if (!hasUpdateRequired) {
     return { ok: false, errorKey: 'courseRegistration.student.resubmitNotAllowed' }
   }
-  // 增量 bf：已取消行不写入本单（弹窗侧应已过滤；此处再兜底）
-  const activeItems = (items || []).filter(
+  const allItems = Array.isArray(items) ? items : []
+  // 增量 ce：cancelled 永久写回；占座仅非已取消行（旧 bf「剔除 cancelled」已废弃）
+  const seatItems = allItems.filter(
     (item) => String(item?.lineDecision || '').trim() !== 'cancelled',
   )
-  if (!activeItems.length) return { ok: false, errorKey: 'courseRegistration.student.addDropEmpty' }
+  if (!seatItems.length) return { ok: false, errorKey: 'courseRegistration.student.addDropEmpty' }
 
-  const seatResult = holdSeatsForAddDropItems(activeItems)
+  const seatResult = holdSeatsForAddDropItems(seatItems)
   if (!seatResult.ok) return seatResult
 
-  // 增量 at/av/br：通过/不通过原样；未改驳回保留 update_required；已换课→pending；意见保留
-  const normalizedItems = activeItems.map((item) => {
+  // 增量 at/av/br/ce：通过/不通过/已取消原样；未改驳回保留 update_required；已换课→pending；意见保留
+  const normalizedItems = allItems.map((item) => {
     const decision = String(item?.lineDecision || '').trim()
     const comment = String(item?.lineComment || '').trim()
-    if (decision === 'approved' || decision === 'rejected' || decision === 'update_required') {
+    if (
+      decision === 'approved' ||
+      decision === 'rejected' ||
+      decision === 'update_required' ||
+      decision === 'cancelled'
+    ) {
       return {
         ...item,
         lineDecision: decision,

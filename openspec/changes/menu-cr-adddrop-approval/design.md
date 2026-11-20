@@ -33,6 +33,7 @@
 17. **账单合计三口径：** 明细待缴/已缴合计与学生结算同源：课程合计、SST合计、应付合计；SST 与学生课程缴费 demo 计税口径一致（含 SST=0 也写出）。
 18. **有应付则缴完才落课：** `approve` 生成待缴账单时不 `confirm`/`drop` 课表；缴费成功（`billStatus=paid`）后再落课。无应付则审批结束立即落课。`scheduleApplied` 防重复。
 19. **历史操作列：** 操作入口单行横排、文案不换行。列表按钮文案缩短：`发送邮件提醒`→「发送邮件」、`重新生成订单`→「生成订单」（英 Send email / Generate order）；弹窗标题等长文案键不变。`.action-links` / 按钮保持 `nowrap`，冻结列随短文案收缩，主表多露列。
+19b. **缴费延期（增量 bp，修订 19 短文案）：** 列表「生成订单」改为「缴费延期」（英 Extend payment）。`canRegeneratePaymentOrder`：`Approved` 或 `PartiallyApproved` + `billStatus=pending` + 剩余信息 `overdue`。弹窗标题/说明改为缴费时间延期口径（选新截止，对齐白名单再次开放）；确认仍走 `regenerateApplicationPaymentOrder` 写 `paymentDueAt`。未逾期 MUST NOT 展示该按钮。
 20. **审批学分条冻结：** `modal-body` 改为上钉下滚（pin 学分条+蓝 tip，scroll 批量钮与课程表），禁止再用 body 内 sticky 导致操作钮透出。
 21. **审批任课教师列：** 与详情一致加宽左移、少 ellipsis。
 22. **审批取消存草稿：** 打开时对行决策/行意见做 baseline；取消仅当有改动才提示（文案对齐申请侧存草稿）；确认则 `saveAddDropApprovalDraft` 写回 items 的 `lineDecision`/`lineComment`（状态仍待审），再次打开 `initLineDecisions` 回显；不保存则丢弃本次改动关窗。
@@ -60,3 +61,16 @@
 44. **申请类型三色胶囊（增量 bi）：** 审批表 `申请类型` 列用 `type-tag` + `type-add`/`type-drop`/`type-retake`（蓝/红/黄），与详情同源
 45. **已驳回文案 + 冲突话术侧（增量 bj）：** `lineUpdateRequired` / `approvalModal.action.updateRequired` →「已驳回」。`summarizeApprovalDropRejectScheduleConflicts` 传入锁定行：退课已锁则用加课/重修为问题点的 hint
 46. **历史终止申请（增量 bo）：** 文案「终止申请」。`canAbort` 扩至 `Rejected`；终止后 `Cancelled`（关闭重提）。已通过待付终止逻辑不变
+47. **重提取消行只读（增量 bq）：** `initLineDecisions` 对 `cancelled` 回显并锁定（任意打开即锁，不必仅 Resubmitted）。操作列对 cancelled 展示灰胶囊「已取消」替代 radio。`resolvePayloadFromLines` 保留 cancelled、终态统计忽略 cancelled。详情共用 `AddDropApplicationDetailBody` 已支持 cancelled
+48. **学分条 GE/ME 细化（增量 br）：** 共用 student cf 的 `AddDropTermCreditStrip` / `categoryDetail`；审批投影仍走 `buildApprovalDecisionTermCreditStrip`
+49. **表下两行布局（增量 bs）：** 对齐 student cg，组件布局变更自动带到审批/详情
+50. **学期毕业分区（增量 bt）：** 对齐 student ch
+51. **图示2两大行（增量 bu）：** 对齐 student ci
+52. **紧凑样式（增量 bv）：** 对齐 student cj
+53. **小结居中与胶囊对齐（增量 bw）：** 对齐 student ck
+54. **胶囊并进矩阵格（增量 bx）：** 对齐 student cl
+55. **格内分割线与胶囊对齐（增量 by）：** 对齐 student cm
+56. **ME 空格与列宽（增量 bz）：** 对齐 student cn
+57. **默认左栏加宽（增量 ca）：** 对齐 student co（学分条 min-width 共用；分栏仅学生申请表）
+58. **胶囊自适应字号（增量 cb）：** 对齐 student cp
+59. **整窗加宽防重叠（增量 cc）：** 对齐 student cq（学分条防盖字共用；整窗加宽在学生申请弹窗）

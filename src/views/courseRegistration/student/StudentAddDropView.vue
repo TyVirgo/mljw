@@ -47,6 +47,7 @@ import {
   hasWhitelistAllowFutureMandatory,
   hasWhitelistAllowFutureElective,
   getWhitelistFutureElectiveConfig,
+  getWhitelistGradExcessPaidElectiveConfig,
   getWhitelistCoreSectionSwitchSections,
   isWhitelistCoreSectionSwitchAllowAll,
   hasWhitelistAllowDropBelowCreditMin,
@@ -117,6 +118,8 @@ import {
   resolveAddDropExcessCredits,
   boostPlanRemainingFromDrops,
   consumePlanRemaining,
+  resolvePaidExcessCapForCourse,
+  consumePaidExcessRemaining,
 } from '../../../data/courseRegistration/addDropFeeRates.js'
 import {
   buildScheduleBaselineFromEnrolled,
@@ -152,6 +155,7 @@ import { resolveTermCreditMax } from '../../../data/courseRegistration/registrat
 import { isFreshmanStudent } from '../../../data/courseRegistration/studentAudience.js'
 import {
   listMyResultCourses,
+  listUntimedMyResultCourses,
   buildMyResultSchedule,
   buildAddDropApplicationSchedulePreview,
 } from '../../../data/courseRegistration/studentMyResultCourses.js'
@@ -193,10 +197,11 @@ const resubmitPicking = ref(false)
 const resubmitRetakeType = ref('')
 /** 重提当前换课行快照（预填 selected） */
 const resubmitModifyItem = ref(null)
+/** 增量 bx：新建默认加课=是，重修/退课=否 */
 const form = ref(
   createEmptyAddDropSectionForm({
     needDrop: 'no',
-    needAdd: 'no',
+    needAdd: 'yes',
     needRetake: 'no',
   }),
 )
@@ -737,12 +742,42 @@ const applicationSchedulePreviewSlots = computed(() => {
   })
 })
 
+/**
+ * 增量 cc：申请课表底无排课/实习 tip（对齐「我的课程」）
+ * @returns {string} 有无排课课时返回文案，否则空串
+ */
+const applicationUntimedScheduleTipText = computed(() => {
+  const sid = studentFields.value?.studentId
+  const rows = listUntimedMyResultCourses(sid)
+  if (!rows.length) return ''
+  const labels = rows
+    .map((row) => {
+      const code = String(row.courseCode || row.code || '').trim()
+      const name = isZh.value
+        ? row.courseName || row.courseNameEn || ''
+        : row.courseNameEn || row.courseName || ''
+      if (code && name) return `${code} ${name}`
+      return code || name
+    })
+    .filter(Boolean)
+  if (!labels.length) return ''
+  return t('courseRegistration.student.scheduleUntimedCoursesTip', {
+    courses: labels.join(isZh.value ? '、' : ', '),
+  })
+})
+
 const scheduleToolbarLabel = computed(() => t('courseRegistration.student.scheduleToolbarButton'))
 // 增量 aw：我的课表抽屉不再传 subtitle（原 schedulePreviewHint / schedulePreviewAddDropHint 已弃用）
 
+/**
+ * @deprecated 增量 bt：预览已内嵌申请表左栏；抽屉仅保留以免旧入口引用报错
+ */
 const applicationScheduleDrawerVisible = ref(false)
 
-/** 打开本单课程预览抽屉 */
+/**
+ * @deprecated 增量 bt：底栏预览按钮已去掉；勿再调用
+ * 打开本单课程预览抽屉
+ */
 function openApplicationSchedulePreview() {
   applicationScheduleDrawerVisible.value = true
 }
@@ -1478,6 +1513,13 @@ const feeEstimate = computed(() => {
     form.value.needDrop === 'yes'
       ? boostPlanRemainingFromDrops(planRemaining.value, dropLines)
       : planRemaining.value
+  const paidConfig = getWhitelistGradExcessPaidElectiveConfig(studentFields.value.studentId)
+  let paidRemaining = paidConfig
+    ? {
+        ge: Math.max(0, Number(paidConfig.geCredits) || 0),
+        me: Math.max(0, Number(paidConfig.meCredits) || 0),
+      }
+    : null
 
   for (const { line, feeAction } of billLines) {
     const course = {
@@ -1492,14 +1534,23 @@ const feeEstimate = computed(() => {
       batchId: line.batchId,
       eligibilitySource: line.eligibilitySource || form.value.eligibilitySource,
     }
+    const paidOpts =
+      feeAction === 'Add' && paidConfig
+        ? resolvePaidExcessCapForCourse(paidConfig, course, paidRemaining)
+        : { paidExcessCap: null, paidMeCategoryKeys: null }
     const fee = estimateCourseFee({
       action: feeAction,
       course,
       planRemaining: remaining,
       eligibilitySource: course.eligibilitySource,
+      paidExcessCap: paidOpts.paidExcessCap,
+      paidMeCategoryKeys: paidOpts.paidMeCategoryKeys,
     })
     lines.push(fee)
     remaining = consumePlanRemaining(remaining, course, fee.billableCredits)
+    if (feeAction === 'Add' && paidRemaining) {
+      paidRemaining = consumePaidExcessRemaining(paidRemaining, course, fee.billableCredits)
+    }
   }
   return attachSstToFeeEstimate(sumFeeEstimates(lines), category)
 })
@@ -1703,11 +1754,15 @@ function confirmCancel() {
   message.value = t('courseRegistration.student.cancelSuccess')
 }
 
+/**
+ * 清空/新建申请表单状态
+ * 增量 bx：默认加课=是，重修/退课=否
+ */
 function emptyFormState() {
   return createEmptyAddDropSectionForm({
     academicSession: defaultAcademicSession.value,
     needDrop: 'no',
-    needAdd: 'no',
+    needAdd: 'yes',
     needRetake: 'no',
     action: '',
     contactPhone: defaultContactPhone.value,
@@ -3345,7 +3400,43 @@ function handleSubmit() {
             @attachments-add="onAttachmentsAdd"
             @remove-attachment="removeAttachment"
             @clear-attachments="clearAttachments"
-          />
+          >
+            <!-- 增量 bt：左栏内嵌课程预览（原底栏按钮抽屉内容） -->
+            <template #schedule-preview>
+              <StudentSchedulePreviewPanel
+                embedded
+                compact
+                legend-mode="addDropPreview"
+                :title="t('courseRegistration.student.applicationSchedulePreviewTitle')"
+                :schedule="applicationSchedulePreviewSlots"
+              />
+            </template>
+            <template #schedule-footer-hint>
+              <!-- 增量 cc：有无排课/实习时先展示同款 tip，再免责声明 -->
+              <div class="application-schedule-preview-footer-stack">
+                <p
+                  v-if="applicationUntimedScheduleTipText"
+                  class="application-schedule-preview-footer__tip"
+                  role="note"
+                >
+                  <span class="application-schedule-preview-footer__badge">{{
+                    t('courseRegistration.student.scheduleUntimedTipBadge')
+                  }}</span>
+                  <span class="application-schedule-preview-footer__text">{{
+                    applicationUntimedScheduleTipText
+                  }}</span>
+                </p>
+                <p class="application-schedule-preview-footer__tip" role="note">
+                  <span class="application-schedule-preview-footer__badge">{{
+                    t('courseRegistration.student.scheduleUntimedTipBadge')
+                  }}</span>
+                  <span class="application-schedule-preview-footer__text">{{
+                    t('courseRegistration.student.applicationSchedulePreviewFooterHint')
+                  }}</span>
+                </p>
+              </div>
+            </template>
+          </AddDropApplicationFormSections>
 
           <!-- 退课底部「进入审批队列」提示已去掉（polish-adddrop-second-app-type-switch-and-drop-hint） -->
 
@@ -3353,15 +3444,7 @@ function handleSubmit() {
         </div>
 
         <div class="modal-actions">
-          <!-- 增量 x：课程预览在底栏左侧，与取消/提交同一行 -->
-          <button
-            type="button"
-            class="btn btn-default adddrop-modal-preview-btn"
-            :disabled="submitting"
-            @click="openApplicationSchedulePreview"
-          >
-            {{ t('courseRegistration.student.applicationSchedulePreviewButton') }}
-          </button>
+          <!-- 增量 bt：课程预览已迁入左栏，底栏仅取消/提交 -->
           <div class="modal-actions__right">
             <button type="button" class="btn btn-default" :disabled="submitting" @click="closeForm">
               {{ t('common.cancel') }}
@@ -3477,16 +3560,30 @@ function handleSubmit() {
         :schedule="applicationSchedulePreviewSlots"
       />
       <template #footer>
-        <!-- 增量 ai：左 tip 条（徽章+蓝底加粗），右关闭 -->
+        <!-- 增量 ai/cc：左 tip 栈（无排课+免责），右关闭 -->
         <div class="application-schedule-preview-footer">
-          <p class="application-schedule-preview-footer__tip" role="note">
-            <span class="application-schedule-preview-footer__badge">{{
-              t('courseRegistration.student.scheduleUntimedTipBadge')
-            }}</span>
-            <span class="application-schedule-preview-footer__text">{{
-              t('courseRegistration.student.applicationSchedulePreviewFooterHint')
-            }}</span>
-          </p>
+          <div class="application-schedule-preview-footer-stack">
+            <p
+              v-if="applicationUntimedScheduleTipText"
+              class="application-schedule-preview-footer__tip"
+              role="note"
+            >
+              <span class="application-schedule-preview-footer__badge">{{
+                t('courseRegistration.student.scheduleUntimedTipBadge')
+              }}</span>
+              <span class="application-schedule-preview-footer__text">{{
+                applicationUntimedScheduleTipText
+              }}</span>
+            </p>
+            <p class="application-schedule-preview-footer__tip" role="note">
+              <span class="application-schedule-preview-footer__badge">{{
+                t('courseRegistration.student.scheduleUntimedTipBadge')
+              }}</span>
+              <span class="application-schedule-preview-footer__text">{{
+                t('courseRegistration.student.applicationSchedulePreviewFooterHint')
+              }}</span>
+            </p>
+          </div>
           <button
             type="button"
             class="btn btn-primary"
@@ -3537,13 +3634,21 @@ function handleSubmit() {
 </template>
 
 <style scoped>
-/* 增量 ai：申请课程预览底栏 tip 条 + 右关闭（对齐 schedule-untimed-tip） */
+/* 增量 ai/cc：申请课程预览底栏 tip 栈 + 右关闭（对齐 schedule-untimed-tip） */
 .application-schedule-preview-footer {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   width: 100%;
+}
+
+.application-schedule-preview-footer-stack {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .application-schedule-preview-footer__tip {
@@ -3686,14 +3791,16 @@ function handleSubmit() {
   align-items: center;
   justify-content: center;
   z-index: 1100;
-  padding: 16px;
+  /* 增量 cq：边距略收，整窗更贴视口 */
+  padding: 8px;
 }
 
 .cr-adddrop-modal {
   background: #fff;
   border-radius: 10px;
-  width: min(960px, 96vw);
-  max-height: min(92vh, 880px);
+  /* 增量 cq：整窗再加宽，右栏外推，默认打开左右都更宽 */
+  width: min(1920px, calc(100vw - 16px));
+  max-height: min(96vh, 1080px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -3726,6 +3833,12 @@ function handleSubmit() {
 .cr-adddrop-modal-body > .cr-callout,
 .cr-adddrop-modal-body > .cr-student-message {
   flex: 0 0 auto;
+}
+
+/* 增量 bx：提交校验红字靠右，贴近底栏操作区 */
+.cr-adddrop-modal-body > .cr-student-message {
+  text-align: right;
+  padding-right: 4px;
 }
 
 /* 与表单内说明块紧凑口径一致（增量 w） */
@@ -3800,7 +3913,7 @@ function handleSubmit() {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
   padding: 12px 24px 20px;
   border-top: 1px solid #e5e7eb;
@@ -3814,8 +3927,52 @@ function handleSubmit() {
   margin-left: auto;
 }
 
+/**
+ * @deprecated 增量 bt：底栏课程预览按钮已去掉；保留样式以免旧引用报错
+ */
 .cr-adddrop-modal .adddrop-modal-preview-btn {
   flex: 0 0 auto;
+}
+
+/* 左栏内嵌预览底部 tip 栈：无排课/实习 + 免责 */
+.cr-adddrop-modal :deep(.adddrop-form-schedule-hint) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.cr-adddrop-modal :deep(.application-schedule-preview-footer-stack) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.cr-adddrop-modal :deep(.adddrop-form-schedule-hint .application-schedule-preview-footer__tip) {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.cr-adddrop-modal :deep(.adddrop-form-schedule-hint .application-schedule-preview-footer__badge) {
+  flex: 0 0 auto;
+}
+
+.cr-adddrop-modal :deep(.adddrop-form-schedule-hint .application-schedule-preview-footer__text) {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .cr-adddrop-form-grid {

@@ -112,3 +112,28 @@
 94. **置灰硬禁（增量 bp）：** 收窄 bl：单选禁用行默认不可新选；仅 `preselectedLines` 匹配行可取消后再勾回；其它合法未禁用行可选；状态列先提示
 95. **退课池对齐学分条（增量 bq）：** 演示基线可退池=必修+确认半池共 26 分。历史已缴/无账审结若含额外加/重修，seed 标 `scheduleApplied: false`，且 `isAddDropScheduleEffective` 遇显式 false 不得落课，避免红字「退课前」与条 26 分叉
 96. **重提可留驳回 + 第三轮 tip（增量 br）：** `canConfirmResubmit` 仅要求至少一条非 `cancelled`，允许留下 `update_required`。`resubmitStudentAddDropApplication` 对 `update_required` 原样写回（`pending` 仍待审；通过/不通过不变）。老师 `initLineDecisions` 在 Resubmitted 后再审时锁定 `approved`/`rejected`/`update_required`。蓝 tip 第三行读 `getEffectiveAudienceRounds(...).supplement` 起止（≠ `addDropWindow`）
+97. **说明区收放（增量 bs）：** FormSections 钉区 callout：标题 +「共 N 条」常显，条文列表默认可折叠。`AddDropTermCreditStrip` 增加 `collapsibleSituationTip`；申请表传 true 时蓝 tip 默认收起，摘要标题「学分与选课说明」+ 短提示；展开后仍显示落下/不及格/第三轮全文
+98. **申请弹窗左右分栏（增量 bt）：** `.cr-adddrop-modal` 加宽约 `min(1280px, 96vw)`。FormSections `adddrop-sections--split`：左栏滚动放学分矩阵+蓝 tip+`schedule-preview` 插槽（`StudentSchedulePreviewPanel`/`WeekScheduleGrid`）+ footer hint；右栏顶申请说明 callout，下滚表单。底栏仅取消/提交。左右独立滚动
+99. **申请表紧凑无横滑（增量 bu）：** 弹窗 `min(1480px, 98vw)`，左:右约 `1.3:1`。`WeekScheduleGrid`/`StudentSchedulePreviewPanel` 增加 `compact`（仅申请内嵌）：无 `min-width:704`，时间列/日列缩至约 56px 起、`overflow-x:hidden`，stretch 行高下限再降并尽量 `overflow-y:hidden`。右栏 `.lines-table` 字号约 11px、表头可换行；`retake-original-table-wrap` 勿 `overflow-x:auto`
+100. **再加宽 + 表头不换行 + 展开 tip 不裁课表（增量 bv）：** 弹窗 `min(1600px, 98vw)`。撤回 bu 表头换行：`.lines-table th` 恢复 `white-space:nowrap`。compact+stretch 课表体改 `overflow-y:auto`（勿 `hidden` 静默裁切）。课表区提高 `min-height`（约全日 compact 行高下限×14 + 头/图例），说明展开挤占时左栏可竖滚，默认收起时尽量一屏看全 08–22
+101. **缴费菜单标注 + 弹窗再加大（增量 bw）：** `menu.crsPayment` → 中 `课程缴费（财务模块）` / 英 `Course Payment (Finance Module)`；侧栏同源。`.cr-adddrop-modal` → `width: min(1760px, 99vw)`，`max-height: min(96vh, 1080px)`。提示文案中的短称「课程缴费」可不改
+102. **三是否顺序/默认 + 校验提示右对齐（增量 bx）：** FormSections 意图行字段顺序：学年学期 → 加课 → 重修 → 退课。新建/清空表单：`needAdd:'yes'`，`needRetake`/`needDrop:'no'`。`intentFlagsRequired` 中英文列举改为加课→重修→退课。`.cr-adddrop-modal-body > .cr-student-message`（含 formError）`text-align:right`；二次申请拦截 tip 仍在右栏钉区不改
+103. **左栏收窄右栏加宽（增量 by）：** `.adddrop-sections__left` 由 `flex: 1.3` 改为 `flex: 1`；`.adddrop-sections__right` 改为 `flex: 1.2`（约 1:1.2）。课表仍铺满左栏；不改时间列宽。学分五列表头尽量保持可读
+104. **左右拖拽分栏滑块（增量 bz）：** FormSections 左右之间增加 `splitter`（`role=separator`，`col-resize`）。左栏宽用百分比（默认 45%，夹在约 32%–62%）；右栏 `flex:1`。pointer 拖拽更新百分比；双击重置。不引入第三方 split 库、不做 session 持久。自适应依赖现有：课表 ResizeObserver+clamp、两侧 `min-width:0`/overflow、表格铺满；本步不整页动态改字号档
+105. **加课超出/费用条件展示（增量 ca）：** FormSections 加课摘要行：`加课总学分` 常显；`学期超出` 仅 `bypassCreditMax` 或值>0；`毕业超出（计费）`+`加课预估费用` 仅毕业超出>0 或加课侧费用>0，并补 `fieldGradExcessCreditsTip`（费用 tip 保留单价说明并可略补计费口径）。行栅格随可见列数 1–4 列。详情加课摘要对学期/毕业超出同样按值>0 显隐
+106. **Demo 常显 + 重修选修 Tab tip（增量 cb）：** 撤回 ca 申请表/详情对学期超出、毕业超出、加课费用的条件隐藏——demo 四字段常显（tip 保留）。重修原课 `ge`/`me` Tab 旁加 `?`，文案对齐 `pickerElectiveTabRound3Tip`（或共用）；点击 tip 不切换 Tab；不禁用 Tab/「选择重修课程」
+107. **去掉重修原课 hint + 申请课表无排课 tip（增量 cc）：** FormSections 不再展示 `retakeOriginalListHint`（键标弃用）。申请弹窗左栏课表底：有 `listUntimedMyResultCourses` 时追加与「我的课程」同源 `scheduleUntimedCoursesTip` 条；下方/并列保留 `applicationSchedulePreviewFooterHint` 免责
+108. **二次申请拦截 tip 加强调位（增量 cd）：** `.adddrop-second-app-tip` 放在右栏说明 callout 与「申请信息」section-bar 之间（pin 与 scroll 交界）。样式：约 15px、`font-weight:600`、色 `#dc2626`；`!` 图标略放大。文案仍用 `secondApplicationBlockTip` / 默认 blocked 键
+109. **重提取消行永久保留（增量 ce，修订 bf）：** `confirmSubmitResubmit` / `resubmitStudentAddDropApplication` MUST 保留 `lineDecision=cancelled` 行写回本单（旧 bf「提交过滤 cancelled」废弃）。占座/学分/账单仅对非 cancelled。`AddDropApplicationDetailBody`：`resolveLineDecision`/`lineDecisionLabel`/`capsule` 认 cancelled→「已取消」灰胶囊。审批侧见 approval 增量 bq。demo 历史/待审样例补 cancelled 行
+110. **学分条右栏 GE/ME 细化（增量 cf）：** `buildAddDropTermCreditStrip` 附带 `categoryDetail`（ge/me × termBars/gradBars），基线取在线选课 bars，按拟加/拟退课 `resolveAddDropFeeCategoryKey` 跟手加减。`AddDropTermCreditStrip` 面板改为左矩阵+右两行胶囊（上 GE、下 ME）；样式对齐 `cr-credit-capsule`；无 submitMax。凡传 strip 的挂载点自动带上
+111. **GE/ME 细化改表下两行（增量 cg，修订 cf 布局）：** 取消左右分栏；矩阵满宽。`tbody` 在「未修/因修」后追加两行：行头 GE / ME，单元格 `colspan` 放学期套+毕业套胶囊。数据仍用 `categoryDetail`
+112. **学期/毕业分区视觉（增量 ch）：** 每行内左右分块：学期蓝底小结卡（`strip.ge`/`me`）+ 2×2 学期胶囊；毕业橙底小结卡（`strip.gradGe`/`gradMe`）+ 2×2 毕业胶囊；对齐 `cr-r1-credit-card` 观感；无 submitMax
+113. **图示2横排两大行（增量 ci）：** 细化移出矩阵 tbody（无 GE/ME 行头）。「未修/因修」下两个 `cr-r1-credit-panel` 式条：GE 一大行、ME 一大行；列序=学期卡 | 学期胶囊格 | 毕业卡 | 毕业胶囊格（4 列，无 submitMax）；胶囊 2×2
+114. **矩阵下紧凑变体（增量 cj）：** 不用搬 `cr-r1` 厚卡：`adddrop-detail-*` 嵌 `__panel` 内、与矩阵同框；小结字号≈矩阵、内边距收紧；学期/毕业浅底+细竖线；胶囊扁标签非大 pill；选满/超出只染数字
+115. **小结居中 + 胶囊等宽对齐（增量 ck）：** 四个小结格文案水平居中。胶囊区 `1fr 1fr` 等宽拉满；GE/ME 两行共用同宽列模板，使左右列宽与上下竖边对齐；仍 nowrap，不因等宽强制换行
+116. **胶囊并进矩阵格（增量 cl，修订 ci–ck 表下布局）：** 移除 `adddrop-detail-panels` 表下两大行（小结与矩阵重复）。`categoryDetail` 学期/毕业胶囊分别嵌在矩阵「公共选修课」「专业选修课」的学期行、毕业行单元格内：左为大号已选/要求，右为 2×2 胶囊。未修/因修行不加胶囊。表外小结卡/类名标弃用。胶囊缩小字号以尽量不横滚
+117. **格内分割线与胶囊对齐（增量 cm）：** 格内用固定宽数字列 + 剩余宽胶囊区；数字列右侧细竖线分隔。胶囊 `minmax(0,1fr)×2` 拉满，上下行同列竖边齐；公选/专选学期·毕业四格同一套
+118. **ME 空格 + 列宽（增量 cn）：** 短标签 `meGroup.short.ordinary` / `meGroupShort.ordinary` 中文改为「ME 选课」。矩阵：公选/专选列加宽（约各 32%+），必修与选修合计/总合计收窄；默认申请半窗下优先完整展示胶囊字
+119. **默认左栏加宽（增量 co）：** `SPLIT_LEFT_DEFAULT_PERCENT` 45→56，`MAX` 62→68；学分条 panel/矩阵 `min-width` + 左栏可横滚兜底，避免 fixed 表在窄左栏把胶囊挤成缩略
+120. **胶囊自适应字号（增量 cp）：** `.adddrop-detail-tag` 用 `clamp(10px, 0.85vw, 12px)`；格内大数字仍约 13px，保持层次
+121. **整窗加宽防重叠（增量 cq）：** `.cr-adddrop-modal` 提至约 `min(1920px, calc(100vw - 16px))`，overlay 边距略收。矩阵 `min-width` 再抬；胶囊勿 `overflow:visible` 互相盖字，窄容器横滚

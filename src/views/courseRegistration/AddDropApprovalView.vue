@@ -1098,7 +1098,7 @@ function handlePaymentExportConfirm({ selectedFields }) {
 }
 
 /**
- * 历史：操作单行横排、文案不换行；靠短文案（发送邮件 / 生成订单）收窄冻结列
+ * 历史：操作单行横排、文案不换行；靠短文案（发送邮件 / 缴费延期）收窄冻结列
  */
 .sticky-actions--history {
   min-width: 0;

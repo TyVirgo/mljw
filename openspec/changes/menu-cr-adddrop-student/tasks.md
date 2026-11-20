@@ -431,3 +431,141 @@
 - [x] 74.1 更新 proposal/design/spec
 - [x] 74.2 重提门禁/文案/落库保留 `update_required`；老师再审锁定已驳回行
 - [x] 74.3 学分蓝 tip 展示第三轮 `supplement` 起止
+
+## 75. 申请说明与蓝 tip 收放（增量 bs）
+
+- [x] 75.1 更新 proposal/design/spec
+- [x] 75.2 申请说明 callout 默认收起，标题/条数常显
+- [x] 75.3 申请表蓝 tip 可收放默认收起；其它挂载常显
+
+## 76. 申请弹窗左右分栏（增量 bt）
+
+- [x] 76.1 更新 proposal/design/spec
+- [x] 76.2 FormSections 左右分栏：左学分+预览槽，右说明+表单
+- [x] 76.3 弹窗加宽；内嵌课表预览；底栏去掉课程预览按钮
+
+## 77. 申请表加宽与紧凑无横滑（增量 bu）
+
+- [x] 77.1 更新 proposal/design/spec
+- [x] 77.2 弹窗 1480 + 左栏加宽；课表 compact 无横滑
+- [x] 77.3 右栏表缩字/表头换行
+
+## 78. 再加宽 + 表头不换行 + tip 展开不裁课表（增量 bv）
+
+- [x] 78.1 更新 proposal/design/spec
+- [x] 78.2 弹窗约 1600；表头恢复 nowrap
+- [x] 78.3 compact 课表 overflow-y:auto + 课表区 min-height 保全日
+
+## 79. 缴费菜单财务标注 + 弹窗再加大（增量 bw）
+
+- [x] 79.1 更新 proposal/design/spec
+- [x] 79.2 menu.crsPayment 中英加（财务模块）
+- [x] 79.3 弹窗约 1760×96vh/1080
+
+## 80. 三是否顺序/默认 + 校验提示右对齐（增量 bx）
+
+- [x] 80.1 更新 proposal/design/spec
+- [x] 80.2 单选顺序加课→重修→退课；新建默认加课 yes
+- [x] 80.3 formError 右对齐；intentFlagsRequired 文案同步
+
+## 81. 左栏收窄右栏加宽（增量 by）
+
+- [x] 81.1 更新 proposal/design/spec
+- [x] 81.2 左右 flex 改为约 1 : 1.2
+
+## 82. 左右拖拽分栏滑块（增量 bz）
+
+- [x] 82.1 更新 proposal/design/spec
+- [x] 82.2 FormSections 中间 splitter + 百分比宽 + min/max + 双击重置
+- [x] 82.3 拖拽态样式与 i18n 提示
+
+## 83. 加课超出/费用条件展示（增量 ca）
+
+- [x] 83.1 更新 proposal/design/spec
+- [x] 83.2 申请表：毕业超出 tip；毕业超出+费用条件显；学期超出按白名单/值>0
+- [x] 83.3 详情加课摘要同源条件显隐 + i18n
+
+## 84. Demo 常显超出字段 + 重修选修 Tab tip（增量 cb）
+
+- [x] 84.1 更新 proposal/design/spec
+- [x] 84.2 申请表/详情：学期超出、毕业超出、加课费用 demo 常显（保留 tip）
+- [x] 84.3 重修原课 GE/ME Tab 加第三轮 tip（不禁操作）
+
+## 85. 去掉重修原课 hint + 申请课表无排课 tip（增量 cc）
+
+- [x] 85.1 更新 proposal/design/spec
+- [x] 85.2 去掉 retakeOriginalListHint 展示并弃用文案键
+- [x] 85.3 申请课表底对齐我的课程展示无排课/实习 tip
+
+## 86. 二次申请拦截 tip 加强调位（增量 cd）
+
+- [x] 86.1 更新 proposal/design/spec
+- [x] 86.2 tip 钉在说明与申请信息之间；字更大红更显眼
+
+## 87. 重提取消行永久保留（增量 ce）
+
+- [x] 87.1 更新 proposal/design/spec（修订 bf：cancelled 写回本单）
+- [x] 87.2 重提提交与 queue 写回保留 cancelled；占座/投影仍排除
+- [x] 87.3 详情操作列只读灰胶囊「已取消」
+- [x] 87.4 demo 样例含已取消行
+
+## 88. 学分条右栏 GE/ME 细化（增量 cf）
+
+- [x] 88.1 更新 proposal/design/spec
+- [x] 88.2 buildAddDropTermCreditStrip 输出 categoryDetail 跟手投影
+- [x] 88.3 AddDropTermCreditStrip 左矩阵右两行胶囊；无 submitMax
+
+## 89. GE/ME 细化改表下两行（增量 cg）
+
+- [x] 89.1 更新 proposal/design/spec
+- [x] 89.2 取消右栏分栏；未修/因修下追加 GE、ME 两行
+
+## 90. GE/ME 学期毕业分区展示（增量 ch）
+
+- [x] 90.1 更新 proposal/design/spec
+- [x] 90.2 表下 GE/ME 行：蓝学期小结+胶囊 | 橙毕业小结+胶囊
+
+## 91. 图示2横排两大行（增量 ci）
+
+- [x] 91.1 更新 proposal/design/spec
+- [x] 91.2 去行头；矩阵下 GE/ME 两大行对齐 cr-r1 四列排版
+
+## 92. 矩阵下紧凑样式（增量 cj）
+
+- [x] 92.1 更新 proposal/design/spec
+- [x] 92.2 压高度/嵌框/弱化大卡；保留图示2四段结构
+
+## 93. 小结居中与胶囊等宽对齐（增量 ck）
+
+- [x] 93.1 更新 proposal/design/spec
+- [x] 93.2 四个小结水平居中；胶囊 2×2 左右等宽、GE/ME 上下列边对齐
+
+## 94. 胶囊并进矩阵格（增量 cl）
+
+- [x] 94.1 更新 proposal/design/spec
+- [x] 94.2 去掉表下细化条；GE/ME 学期·毕业格内数字右侧嵌 2×2 胶囊
+
+## 95. 格内分割线与胶囊对齐（增量 cm）
+
+- [x] 95.1 更新 proposal/design/spec
+- [x] 95.2 数字|胶囊细竖线；2×2 等宽上下对齐（公选/专选四格）
+
+## 96. ME 空格与矩阵列宽（增量 cn）
+
+- [x] 96.1 更新 proposal/design/spec
+- [x] 96.2 短标签「ME 选课」；公选/专选加宽、必修与合计收窄
+
+## 97. 默认左栏加宽防缩略（增量 co）
+
+- [x] 97.1 更新 proposal/design/spec
+- [x] 97.2 默认左栏约 56%、上限上调；矩阵 min-width 兜底
+
+## 98. 胶囊自适应字号（增量 cp）
+
+- [x] 98.1 更新 proposal/design/spec
+- [x] 98.2 胶囊字号 clamp(10px–12px)，略大于原 9px
+
+## 99. 整窗加宽防重叠（增量 cq）
+
+- [x] 99.1 更新 proposal/design/spec
+- [x] 99.2 弹窗加宽；矩阵 min-width 与胶囊防盖字

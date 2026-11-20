@@ -32,6 +32,7 @@ import {
   SST_RATE,
 } from '../../data/courseRegistration/addDropFeeRates.js'
 import { buildAddDropPlanRemaining } from '../../data/courseRegistration/studentRegistrationContext.js'
+import { getWhitelistGradExcessPaidElectiveConfig } from '../../data/courseRegistration/supplementListQueue.js'
 import {
   displayPreviousCourseGrades,
   retakeHistoryFromCourse,
@@ -192,11 +193,13 @@ const resolvedFeeEstimate = computed(() => {
   const feeHasRetake = items.some(
     (i) => i.action === 'Retake' || i.reason === 'retake_full_credits',
   )
+  const paidConfig = getWhitelistGradExcessPaidElectiveConfig(a.studentId)
   if (hasRetake && !feeHasRetake) {
     return buildFeeEstimateFromApplicationItems(
       feeSource,
       buildAddDropPlanRemaining(a.studentId),
       a.studentCategory || 'Local',
+      paidConfig,
     )
   }
   if (!items.length && sourceItems.some((i) => i?.action === 'Add' || i?.action === 'Retake')) {
@@ -204,6 +207,7 @@ const resolvedFeeEstimate = computed(() => {
       feeSource,
       buildAddDropPlanRemaining(a.studentId),
       a.studentCategory || 'Local',
+      paidConfig,
     )
   }
   return a.feeEstimate || null
@@ -219,6 +223,17 @@ const gradExcessCreditsDisplay = computed(() => {
     }),
   )
 })
+
+/**
+ * 增量 cb：demo 详情常显学期/毕业超出（撤回 ca 按值隐藏）
+ * @deprecated ca 条件显隐已撤回
+ */
+const showDetailTermExcessField = computed(() => true)
+
+/**
+ * @deprecated ca 条件显隐已撤回；demo 常显
+ */
+const showDetailGradExcessField = computed(() => true)
 
 /** 与表单 hasFeeBoxContent 同源：有应付才展示费用预估节 */
 const hasFeeBoxContent = computed(() => {
@@ -475,7 +490,7 @@ const dropItems = computed(() => allItems.value.filter((i) => i.action === 'Drop
 const addItems = computed(() => allItems.value.filter((i) => i.action === 'Add'))
 const retakeItems = computed(() => allItems.value.filter((i) => i.action === 'Retake'))
 
-/** 有行决策或已审结时在课程表展示通过/不通过/驳回 */
+/** 有行决策或已审结时在课程表展示通过/不通过/驳回/已取消 */
 const showLineDecisionColumn = computed(() => {
   const st = app.value?.status
   if (['Approved', 'Rejected', 'PartiallyApproved', 'Cancelled'].includes(st)) return true
@@ -483,7 +498,8 @@ const showLineDecisionColumn = computed(() => {
     (i) =>
       i.lineDecision === 'approved' ||
       i.lineDecision === 'rejected' ||
-      i.lineDecision === 'update_required',
+      i.lineDecision === 'update_required' ||
+      i.lineDecision === 'cancelled',
   )
 })
 
@@ -491,10 +507,14 @@ const isTerminalApprovalStatus = computed(() =>
   ['Approved', 'Rejected', 'PartiallyApproved', 'Cancelled'].includes(app.value?.status),
 )
 
-/** 历史/终态缺决策时按申请状态默认，禁止「待定」 */
+/**
+ * 历史/终态缺决策时按申请状态默认，禁止「待定」
+ * @param {object|null|undefined} item 课程行
+ */
 function resolveLineDecision(item) {
   const d = item?.lineDecision
-  if (d === 'approved' || d === 'rejected' || d === 'update_required') return d
+  // 增量 ce：学生重提取消行永久保留，详情必须认 cancelled
+  if (d === 'approved' || d === 'rejected' || d === 'update_required' || d === 'cancelled') return d
   if (!isTerminalApprovalStatus.value) return null
   const st = app.value?.status
   if (st === 'Rejected') return 'rejected'
@@ -502,11 +522,17 @@ function resolveLineDecision(item) {
   return 'approved'
 }
 
+/**
+ * 行决策展示文案（含已取消）
+ * @param {object|null|undefined} item
+ */
 function lineDecisionLabel(item) {
   const d = resolveLineDecision(item)
   if (d === 'approved') return t('courseRegistration.approval.lineApproved')
   if (d === 'rejected') return t('courseRegistration.approval.lineRejected')
   if (d === 'update_required') return t('courseRegistration.approval.lineUpdateRequired')
+  // 增量 ce：与列表四态「已取消」同源
+  if (d === 'cancelled') return t('courseRegistration.student.listStatus.Cancelled')
   // 仅待审批过程中可显示待定；历史终态永不「待定」
   if (!isTerminalApprovalStatus.value && showLineDecisionColumn.value) {
     return t('courseRegistration.approval.linePending')
@@ -515,7 +541,7 @@ function lineDecisionLabel(item) {
 }
 
 /**
- * 行决策彩色胶囊 class（通过绿 / 不通过红 / 驳回橙）
+ * 行决策彩色胶囊 class（通过绿 / 不通过红 / 驳回橙 / 已取消灰）
  * @param {object|null|undefined} item
  */
 function lineDecisionCapsuleClass(item) {
@@ -523,6 +549,7 @@ function lineDecisionCapsuleClass(item) {
   if (d === 'approved') return 'decision-capsule--approved'
   if (d === 'rejected') return 'decision-capsule--rejected'
   if (d === 'update_required') return 'decision-capsule--update-required'
+  if (d === 'cancelled') return 'decision-capsule--cancelled'
   if (!isTerminalApprovalStatus.value && showLineDecisionColumn.value) {
     return 'decision-capsule--pending'
   }
@@ -1127,11 +1154,12 @@ function retakeRowPreviousGrades(item) {
           <div class="field-label">{{ t('courseRegistration.student.fieldAddTotalCredits') }}</div>
           <div class="field-value">{{ dash(addTotalCreditsDisplay) }}</div>
         </div>
-        <div class="field-item">
+        <!-- 增量 ca：无超出时不展示学期/毕业超出 -->
+        <div v-if="showDetailTermExcessField" class="field-item">
           <div class="field-label">{{ t('courseRegistration.student.fieldTermExcessCredits') }}</div>
           <div class="field-value">{{ dash(termExcessCreditsDisplay) }}</div>
         </div>
-        <div class="field-item">
+        <div v-if="showDetailGradExcessField" class="field-item">
           <div class="field-label">{{ t('courseRegistration.student.fieldGradExcessCredits') }}</div>
           <div class="field-value">{{ dash(gradExcessCreditsDisplay) }}</div>
         </div>
@@ -1664,6 +1692,12 @@ function retakeRowPreviousGrades(item) {
 .decision-capsule--pending {
   background: #fef3c7;
   color: #b45309;
+}
+
+/* 增量 ce：学生重提取消行 */
+.decision-capsule--cancelled {
+  background: #f3f4f6;
+  color: #6b7280;
 }
 
 .decision-comment-empty {

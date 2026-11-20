@@ -178,3 +178,62 @@
 
 - [x] 33.1 鏇存柊 proposal/design/spec
 - [x] 33.2 鏂囨銆岀粓姝㈢敵璇枫€嶏紱宸查┏鍥炲彲缁堟涓?Cancelled
+
+## 34. 历史缴费延期（增量 bp）
+
+- [x] 34.1 更新 proposal/design/spec
+- [x] 34.2 列表文案「缴费延期」；弹窗标题对齐延期选截止
+- [x] 34.3 仅逾期待缴可操作；部分通过待缴逾期亦支持
+
+## 35. 重提取消行只读展示（增量 bq）
+
+- [x] 35.1 更新 proposal/design/spec
+- [x] 35.2 审批弹窗 cancelled 只读「已取消」；写回保留
+
+## 36. 学分条 GE/ME 细化（增量 br）
+
+- [x] 36.1 更新 proposal/design（共用 student cf 组件）
+
+## 37. GE/ME 改表下两行（增量 bs）
+
+- [x] 37.1 更新 proposal/design（共用 student cg 布局）
+
+## 38. GE/ME 学期毕业分区（增量 bt）
+
+- [x] 38.1 更新 proposal/design（共用 student ch）
+
+## 39. 图示2两大行（增量 bu）
+
+- [x] 39.1 更新 proposal/design（共用 student ci）
+
+## 40. 矩阵下紧凑样式（增量 bv）
+
+- [x] 40.1 更新 proposal/design（共用 student cj）
+
+## 41. 小结居中与胶囊对齐（增量 bw）
+
+- [x] 41.1 更新 proposal/design（共用 student ck）
+
+## 42. 胶囊并进矩阵格（增量 bx）
+
+- [x] 42.1 更新 proposal/design（共用 student cl）
+
+## 43. 格内分割线与胶囊对齐（增量 by）
+
+- [x] 43.1 更新 proposal/design（共用 student cm）
+
+## 44. ME 空格与列宽（增量 bz）
+
+- [x] 44.1 更新 proposal/design（共用 student cn）
+
+## 45. 默认左栏加宽防缩略（增量 ca）
+
+- [x] 45.1 更新 proposal/design（对齐 student co）
+
+## 46. 胶囊自适应字号（增量 cb）
+
+- [x] 46.1 更新 proposal/design（共用 student cp）
+
+## 47. 整窗加宽防重叠（增量 cc）
+
+- [x] 47.1 更新 proposal/design（对齐 student cq）

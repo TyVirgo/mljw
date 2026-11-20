@@ -20,6 +20,10 @@ const props = defineProps({
   /** 撑满父级高度，行高随可用空间放大 */
   stretch: { type: Boolean, default: false },
   /**
+   * 增量 bu：申请表内嵌紧凑模式 — 取消 704 硬底、缩列宽/字号，避免左右滑
+   */
+  compact: { type: Boolean, default: false },
+  /**
    * 图例上方浅蓝短 tip（申请课表预览等）；有值时在图例之前展示
    */
   bannerHint: { type: String, default: '' },
@@ -42,12 +46,17 @@ const HOUR_START = 8
 const hours = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
 const ROW_H = 48
 const ROW_H_MIN = 40
+/** 申请表内嵌紧凑：行高下限更低，尽量塞进一屏 */
+const ROW_H_MIN_COMPACT = 28
 const ROW_H_MAX = 72
 const HOUR_COUNT = hours.length
 const BODY_H = HOUR_COUNT * ROW_H
 
 const bodyRef = ref(null)
 const rowH = ref(ROW_H)
+
+/** 当前 stretch 行高下限（compact 更低） */
+const stretchRowMin = computed(() => (props.compact ? ROW_H_MIN_COMPACT : ROW_H_MIN))
 
 function measureRowHeight() {
   if (!props.stretch || !bodyRef.value) {
@@ -56,7 +65,10 @@ function measureRowHeight() {
   }
   const h = bodyRef.value.clientHeight
   if (h > 0) {
-    rowH.value = Math.min(ROW_H_MAX, Math.max(ROW_H_MIN, Math.floor(h / HOUR_COUNT)))
+    rowH.value = Math.min(
+      ROW_H_MAX,
+      Math.max(stretchRowMin.value, Math.floor(h / HOUR_COUNT)),
+    )
   }
 }
 
@@ -76,7 +88,7 @@ function setupStretchObserver() {
 
 onMounted(() => {
   watch(
-    () => props.stretch,
+    () => [props.stretch, props.compact],
     async () => {
       await nextTick()
       setupStretchObserver()
@@ -339,11 +351,17 @@ function conflictTip(slot) {
 <template>
   <div
     class="week-grid-wrap"
-    :class="{ 'is-stretch': stretch, 'is-my-result': isMyResultLegend }"
+    :class="{
+      'is-stretch': stretch,
+      'is-compact': compact,
+      'is-my-result': isMyResultLegend,
+    }"
     :style="{
       '--week-grid-row-h': `${effectiveRowH}px`,
       '--week-grid-body-h': stretch ? '100%' : `${BODY_H}px`,
       '--week-grid-stretch-h': stretch ? `${effectiveBodyH}px` : undefined,
+      '--week-grid-time-col': compact ? '56px' : '88px',
+      '--week-grid-day-min': compact ? '56px' : '88px',
     }"
   >
     <!-- 浅蓝短 tip 在图例之上（申请预览；与 header 去重） -->
@@ -471,6 +489,8 @@ function conflictTip(slot) {
 .week-grid-wrap {
   overflow-x: auto;
   flex-shrink: 0;
+  --week-grid-time-col: 88px;
+  --week-grid-day-min: 88px;
 }
 
 .week-grid-wrap.is-stretch {
@@ -480,6 +500,39 @@ function conflictTip(slot) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+/* 增量 bu：申请表内嵌 — 无横滑，列宽随容器 */
+.week-grid-wrap.is-compact {
+  overflow-x: hidden;
+}
+
+/* 增量 bv：空间不足时竖滑，勿 hidden 裁切底部时段 */
+.week-grid-wrap.is-compact.is-stretch .week-grid-body {
+  overflow-y: auto;
+}
+
+.week-grid-wrap.is-compact .week-grid-legend {
+  gap: 6px 10px;
+  margin: 0 0 4px;
+  font-size: 10px;
+}
+
+.week-grid-wrap.is-compact .lg-swatch {
+  width: 11px;
+  height: 11px;
+}
+
+.week-grid-wrap.is-compact .day-head {
+  min-height: 24px;
+  padding: 2px;
+  font-size: 11px;
+}
+
+.week-grid-wrap.is-compact .hour-head,
+.week-grid-wrap.is-compact .hour-label {
+  font-size: 9px;
+  padding: 1px 2px;
 }
 
 .week-grid-legend {
@@ -550,6 +603,11 @@ function conflictTip(slot) {
   flex-shrink: 0;
 }
 
+.week-grid-wrap.is-compact .week-grid {
+  min-width: 0;
+  font-size: 10px;
+}
+
 .week-grid-wrap.is-stretch .week-grid {
   flex: 1;
   min-height: 0;
@@ -559,7 +617,10 @@ function conflictTip(slot) {
 
 .week-grid-header {
   display: grid;
-  grid-template-columns: 88px repeat(7, minmax(88px, 1fr));
+  grid-template-columns: var(--week-grid-time-col, 88px) repeat(
+      7,
+      minmax(var(--week-grid-day-min, 88px), 1fr)
+    );
   border-bottom: 1px solid #e5e7eb;
 }
 
@@ -626,7 +687,7 @@ function conflictTip(slot) {
 }
 
 .time-gutter {
-  width: 88px;
+  width: var(--week-grid-time-col, 88px);
   flex-shrink: 0;
   border-right: 1px solid #e5e7eb;
 }
@@ -640,7 +701,7 @@ function conflictTip(slot) {
 .days-board {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(7, minmax(88px, 1fr));
+  grid-template-columns: repeat(7, minmax(var(--week-grid-day-min, 88px), 1fr));
   min-width: 0;
 }
 

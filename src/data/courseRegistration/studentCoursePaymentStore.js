@@ -17,6 +17,7 @@ import {
   buildFeeEstimateFromApplicationItems,
 } from './addDropFeeRates.js'
 import { buildAddDropPlanRemaining } from './studentRegistrationContext.js'
+import { getWhitelistGradExcessPaidElectiveConfig } from './supplementListQueue.js'
 
 export const PAYMENT_ORDER_TTL_MS = 15 * 60 * 1000
 /** 升 v6：待缴行按 feeEstimate 两段规则（重修全额+加课毕业超出）拆行 */
@@ -504,6 +505,7 @@ function resolvePaymentFeeLinesFromApp(app) {
     { ...app, items: approvedItems },
     buildAddDropPlanRemaining(app.studentId),
     app.studentCategory || 'Local',
+    getWhitelistGradExcessPaidElectiveConfig(app.studentId),
   )
   const fromRebuilt = mapEstimateItemsToPaymentLines(rebuilt?.items || [])
   if (fromRebuilt.length) return fromRebuilt

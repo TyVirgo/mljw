@@ -33,10 +33,13 @@ export const WHITELIST_PERMISSION_KEYS = [
   'canDrop',
   'canRetake',
   'bypassPrerequisite',
+  /** @deprecated 增量 bo：表单已改为超毕业选修付费；保留键以读旧数据 */
   'bypassCreditMax',
   'bypassCreditMin',
   'allowFutureMandatory',
   'allowFutureElective',
+  /** 增量 bo：超出毕业学分的选修课付费申请 */
+  'allowGradExcessPaidElective',
   'allowDropBelowCreditMin',
   'allowCoreSectionSwitchAdd',
   'allowCoreSectionSwitchRetake',
@@ -203,6 +206,17 @@ function buildPermissionsFromLegacyFlags(item) {
       }),
     )
   }
+  if (item.allowGradExcessPaidElective) {
+    perms.push(
+      createPermission('allowGradExcessPaidElective', {
+        validHours: null,
+        validUntil: null,
+        geCredits: normalizePositiveCredits(item.gradExcessPaidGeCredits),
+        meCredits: normalizePositiveCredits(item.gradExcessPaidMeCredits),
+        meCategoryKeys: normalizeMeCategoryKeys(item.gradExcessPaidMeCategoryKeys),
+      }),
+    )
+  }
   if (item.allowDropBelowCreditMin) {
     perms.push(
       createPermission('allowDropBelowCreditMin', {
@@ -276,6 +290,7 @@ function syncLegacyFlags(entry) {
       perms.find((p) => p.key === 'allowCoreSectionSwitchRetake')?.sections,
     ),
     allowFutureElective: has('allowFutureElective'),
+    allowGradExcessPaidElective: has('allowGradExcessPaidElective'),
     allowDropBelowCreditMin: has('allowDropBelowCreditMin'),
     dropBelowCreditMinFloor: normalizeDropBelowMinCredits(
       perms.find((p) => p.key === 'allowDropBelowCreditMin')?.minCredits,
@@ -289,6 +304,15 @@ function syncLegacyFlags(entry) {
     ) || 0,
     futureElectiveMeCategoryKeys: normalizeMeCategoryKeys(
       perms.find((p) => p.key === 'allowFutureElective')?.meCategoryKeys,
+    ),
+    gradExcessPaidGeCredits: Number(
+      perms.find((p) => p.key === 'allowGradExcessPaidElective')?.geCredits,
+    ) || 0,
+    gradExcessPaidMeCredits: Number(
+      perms.find((p) => p.key === 'allowGradExcessPaidElective')?.meCredits,
+    ) || 0,
+    gradExcessPaidMeCategoryKeys: normalizeMeCategoryKeys(
+      perms.find((p) => p.key === 'allowGradExcessPaidElective')?.meCategoryKeys,
     ),
     inviteAttempt: Number(supplement?.inviteAttempt) || Number(entry.inviteAttempt) || 0,
     inviteSentAt: supplement?.inviteSentAt || entry.inviteSentAt || null,
@@ -469,6 +493,29 @@ export function getWhitelistFutureElectiveConfig(studentId, now = new Date()) {
   }
 }
 
+/** 是否开通「超出毕业学分的选修课付费申请」 */
+export function hasWhitelistGradExcessPaidElective(studentId, now = new Date()) {
+  const entry = getSupplementEntry(studentId)
+  if (!entry) return false
+  return entryHasActivePermission(entry, 'allowGradExcessPaidElective', now)
+}
+
+/**
+ * 超毕业选修付费额度与 ME 类别
+ * @returns {{ geCredits: number, meCredits: number, meCategoryKeys: string[] } | null}
+ */
+export function getWhitelistGradExcessPaidElectiveConfig(studentId, now = new Date()) {
+  const entry = getSupplementEntry(studentId)
+  if (!entry) return null
+  const perm = getPermission(entry, 'allowGradExcessPaidElective')
+  if (!isPermissionActive(perm, now)) return null
+  return {
+    geCredits: normalizePositiveCredits(perm.geCredits),
+    meCredits: normalizePositiveCredits(perm.meCredits),
+    meCategoryKeys: normalizeMeCategoryKeys(perm.meCategoryKeys),
+  }
+}
+
 /**
  * 给邀请门权限打上发送次数与截止（相对当前时刻，保证初始页可见有效/逾期）
  * @param {object[]} perms
@@ -542,7 +589,7 @@ function buildDemoWhitelistSeed() {
       addedBy: 'AC Demo',
       source: 'manual',
       remark:
-        '有效白名单 · 演示学生窗外可申请；可加课换组含 MATH101-02；可低于最低学分退课',
+        '有效白名单 · 演示学生窗外可申请；可加课换组含 MATH101-02；可低于最低学分退课；超毕业选修付费 GE/ME 各 3',
       permissions: stampInviteOnGated(
         [
           createPermission('supplement'),
@@ -564,6 +611,14 @@ function buildDemoWhitelistSeed() {
             validHours: null,
             validUntil: null,
             minCredits: 0,
+          }),
+          // 增量 bo：超毕业选修付费额度（演示 GE/ME 各 3 分）
+          createPermission('allowGradExcessPaidElective', {
+            validHours: null,
+            validUntil: null,
+            geCredits: 3,
+            meCredits: 3,
+            meCategoryKeys: ['me_3of4', 'me_2of3', 'me_1of2', 'me_ordinary'],
           }),
         ],
         { attempt: 1, remainMs: activeRemain },
@@ -927,6 +982,17 @@ export function addStudentToSupplementList(student, options = {}) {
             }),
           ]
         : []),
+      ...(options.allowGradExcessPaidElective
+        ? [
+            createPermission('allowGradExcessPaidElective', {
+              validHours: null,
+              validUntil: null,
+              geCredits: normalizePositiveCredits(options.gradExcessPaidGeCredits),
+              meCredits: normalizePositiveCredits(options.gradExcessPaidMeCredits),
+              meCategoryKeys: normalizeMeCategoryKeys(options.gradExcessPaidMeCategoryKeys),
+            }),
+          ]
+        : []),
       ...(options.allowDropBelowCreditMin
         ? [
             createPermission('allowDropBelowCreditMin', {
@@ -1045,11 +1111,15 @@ export function updateSupplementEntry(id, patch) {
     patch.allowCoreSectionSwitchRetake !== undefined ||
     patch.coreSectionSwitchRetakeSections !== undefined ||
     patch.allowFutureElective !== undefined ||
+    patch.allowGradExcessPaidElective !== undefined ||
     patch.allowDropBelowCreditMin !== undefined ||
     patch.dropBelowCreditMinFloor !== undefined ||
     patch.futureElectiveGeCredits !== undefined ||
     patch.futureElectiveMeCredits !== undefined ||
     patch.futureElectiveMeCategoryKeys !== undefined ||
+    patch.gradExcessPaidGeCredits !== undefined ||
+    patch.gradExcessPaidMeCredits !== undefined ||
+    patch.gradExcessPaidMeCategoryKeys !== undefined ||
     patch.prereqValidUntil !== undefined ||
     patch.prereqCourseCodes !== undefined ||
     patch.permissionHours !== undefined ||
@@ -1085,6 +1155,8 @@ function rebuildPermissionsFromForm(current, patch) {
     // 重修换组已下线：新保存不再写入该键
     allowCoreSectionSwitchRetake: false,
     allowFutureElective: patch.allowFutureElective ?? current.allowFutureElective,
+    allowGradExcessPaidElective:
+      patch.allowGradExcessPaidElective ?? current.allowGradExcessPaidElective,
     allowDropBelowCreditMin:
       patch.allowDropBelowCreditMin ?? current.allowDropBelowCreditMin,
   }
@@ -1102,6 +1174,15 @@ function rebuildPermissionsFromForm(current, patch) {
   )
   const meCategoryKeys = normalizeMeCategoryKeys(
     patch.futureElectiveMeCategoryKeys ?? current.futureElectiveMeCategoryKeys,
+  )
+  const paidGeCredits = normalizePositiveCredits(
+    patch.gradExcessPaidGeCredits ?? current.gradExcessPaidGeCredits,
+  )
+  const paidMeCredits = normalizePositiveCredits(
+    patch.gradExcessPaidMeCredits ?? current.gradExcessPaidMeCredits,
+  )
+  const paidMeCategoryKeys = normalizeMeCategoryKeys(
+    patch.gradExcessPaidMeCategoryKeys ?? current.gradExcessPaidMeCategoryKeys,
   )
   const futureMandatorySections = normalizeWhitelistSectionRefs(
     patch.futureMandatorySections ?? current.futureMandatorySections,
@@ -1142,6 +1223,14 @@ function rebuildPermissionsFromForm(current, patch) {
               geCredits,
               meCredits,
               meCategoryKeys,
+              validHours: null,
+            }
+          : {}),
+        ...(key === 'allowGradExcessPaidElective'
+          ? {
+              geCredits: paidGeCredits,
+              meCredits: paidMeCredits,
+              meCategoryKeys: paidMeCategoryKeys,
               validHours: null,
             }
           : {}),
@@ -1332,6 +1421,15 @@ export function formatPermissionSummary(entry, t) {
       const base = t ? t(baseKey) : baseKey
       const unit = t ? t('courseRegistration.whitelist.creditBypassExtraUnit') : 'cr'
       labels.push(`${base}(+${extra}${unit})`)
+      continue
+    }
+    if (perm.key === 'allowGradExcessPaidElective') {
+      const baseKey = 'courseRegistration.whitelist.perm.allowGradExcessPaidElective'
+      const base = t ? t(baseKey) : baseKey
+      const ge = Number(perm.geCredits) || 0
+      const me = Number(perm.meCredits) || 0
+      const unit = t ? t('courseRegistration.whitelist.gradExcessPaidCreditUnit') : 'cr'
+      labels.push(`${base}(GE+${ge}${unit}/ME+${me}${unit})`)
       continue
     }
     const key = `courseRegistration.whitelist.perm.${perm.key}`

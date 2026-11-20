@@ -67,7 +67,7 @@ const presetListStyle = ref({})
 const formError = ref('')
 const submitConfirmVisible = ref(false)
 const pendingPayload = ref(null)
-/** @type {import('vue').Ref<Record<string, 'approved' | 'rejected' | 'update_required' | 'pending'>>} */
+/** @type {import('vue').Ref<Record<string, 'approved' | 'rejected' | 'update_required' | 'pending' | 'cancelled'>>} */
 const lineDecisionsMap = ref({})
 /** 每行评价意见（与 lineDecisionsMap 同 key） */
 /** @type {import('vue').Ref<Record<string, string>>} */
@@ -391,11 +391,19 @@ function isPostStudentResubmit(app) {
 }
 
 /**
- * 行是否锁定（打开时已是通过/不通过/已驳回，且仅学生重提后再审）
+ * 行是否锁定（打开时已是通过/不通过/已驳回，且仅学生重提后再审；已取消始终锁）
  * @param {string} key
  */
 function isLineDecisionLocked(key) {
   return Boolean(lockedDecisionKeys.value[key])
+}
+
+/**
+ * 行是否为学生重提取消（增量 bq：只读展示已取消）
+ * @param {string} key
+ */
+function isCancelledLineDecision(key) {
+  return String(lineDecisionsMap.value[key] || '').trim() === 'cancelled'
 }
 
 /**
@@ -411,6 +419,14 @@ function initLineDecisions() {
   for (const [idx, item] of summaryItems.value.entries()) {
     const key = itemKey(item, idx)
     const d = String(item.lineDecision || '').trim()
+    // 增量 bq/ce：已取消永久写回，审批只读
+    if (d === 'cancelled') {
+      map[key] = 'cancelled'
+      locked[key] = true
+      sel[key] = false
+      commentsMap[key] = String(item.lineComment || '').trim()
+      continue
+    }
     // 回显通过/不通过/驳回
     if (d === 'approved' || d === 'rejected' || d === 'update_required') {
       map[key] = d
@@ -678,17 +694,24 @@ function applyDecisionToSelected(decision) {
   tryApplyLineDecisionsMap(map)
 }
 
+/**
+ * 按整单 action 组装行决策 payload（增量 bq：保留 cancelled）
+ * @param {string} action
+ */
 function buildLineDecisionsPayload(action) {
   if (!showLineOps.value) return undefined
   const out = {}
   for (const [idx, item] of summaryItems.value.entries()) {
     const key = itemKey(item, idx)
+    const current = String(lineDecisionsMap.value[key] || '').trim()
     let resolved
-    if (action === 'Rejected' || action === 'Update Required') {
+    // 学生重提取消行始终原样写回
+    if (current === 'cancelled') {
+      resolved = 'cancelled'
+    } else if (action === 'Rejected' || action === 'Update Required') {
       resolved = 'rejected'
     } else {
-      const d = lineDecisionsMap.value[key]
-      resolved = d === 'rejected' ? 'rejected' : 'approved'
+      resolved = current === 'rejected' ? 'rejected' : 'approved'
     }
     out[idx] = resolved
     out[key] = resolved
@@ -742,16 +765,21 @@ function resolvePayloadFromLines() {
   if (!entries.length) {
     return { ok: false, errorKey: 'courseRegistration.approval.lineDecisionRequired' }
   }
-  if (entries.some((e) => e.decision === 'pending')) {
+  // 增量 bq：已取消不参与待定校验与终态统计
+  const activeEntries = entries.filter((e) => e.decision !== 'cancelled')
+  if (activeEntries.some((e) => e.decision === 'pending')) {
+    return { ok: false, errorKey: 'courseRegistration.approval.lineDecisionRequired' }
+  }
+  if (!activeEntries.length) {
     return { ok: false, errorKey: 'courseRegistration.approval.lineDecisionRequired' }
   }
   // 增量 aa：允许驳回与通过/不通过混选；有驳回行则整单走 Update Required → 已驳回
-  const anyUpdate = entries.some((e) => e.decision === 'update_required')
+  const anyUpdate = activeEntries.some((e) => e.decision === 'update_required')
   // 增量：评价意见选填；不通过/驳回意见为空不拦提交（有填仍写回 lineComment）
-  const comment = buildAggregatedComment(entries)
+  const comment = buildAggregatedComment(activeEntries)
   const lineComments = buildLineCommentsPayload(entries)
   if (anyUpdate) {
-    // 写回各行真实决策（通过 / 不通过 / 驳回）
+    // 写回各行真实决策（通过 / 不通过 / 驳回 / 已取消）
     const out = {}
     for (const e of entries) {
       out[e.idx] = e.decision
@@ -768,27 +796,36 @@ function resolvePayloadFromLines() {
       },
     }
   }
-  const allRejected = entries.every((e) => e.decision === 'rejected')
+  const allRejected = activeEntries.every((e) => e.decision === 'rejected')
   if (allRejected) {
+    const out = {}
+    for (const e of entries) {
+      // 保留已取消，其余写不通过
+      const resolved = e.decision === 'cancelled' ? 'cancelled' : 'rejected'
+      out[e.idx] = resolved
+      out[e.key] = resolved
+    }
     return {
       ok: true,
       payload: {
         action: 'Rejected',
         comment,
         generateBill: false,
-        lineDecisions: buildLineDecisionsPayload('Rejected'),
+        lineDecisions: out,
         lineComments,
       },
     }
   }
-  // 仅通过 / 不通过 → 已结束（Approved 或部分通过）
+  // 仅通过 / 不通过（+ 已取消）→ 已结束（Approved 或部分通过）
   const out = {}
   for (const e of entries) {
-    const resolved = e.decision === 'rejected' ? 'rejected' : 'approved'
+    let resolved = 'approved'
+    if (e.decision === 'cancelled') resolved = 'cancelled'
+    else if (e.decision === 'rejected') resolved = 'rejected'
     out[e.idx] = resolved
     out[e.key] = resolved
   }
-  const hasApproved = entries.some((e) => e.decision === 'approved')
+  const hasApproved = activeEntries.some((e) => e.decision === 'approved')
   return {
     ok: true,
     payload: {
@@ -1090,7 +1127,13 @@ function seatCapacityTone(item) {
                       </span>
                     </td>
                     <td class="col-op op-cell">
+                      <!-- 增量 bq：学生重提取消行只读灰胶囊 -->
+                      <span
+                        v-if="isCancelledLineDecision(itemKey(item, idx))"
+                        class="decision-capsule decision-capsule--cancelled"
+                      >{{ t('courseRegistration.student.listStatus.Cancelled') }}</span>
                       <div
+                        v-else
                         class="radio-group line-op-radios"
                         :key="'ops-' + decisionRadioSyncKey + '-' + itemKey(item, idx)"
                       >
@@ -1769,6 +1812,22 @@ function seatCapacityTone(item) {
 .radio-group.line-op-radios .radio-item.is-locked {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+/* 增量 bq：已取消只读胶囊（对齐详情/重提灰样式） */
+.decision-capsule {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.decision-capsule--cancelled {
+  background: #f3f4f6;
+  color: #6b7280;
 }
 
 .lines-table tbody tr.is-decision-locked td {

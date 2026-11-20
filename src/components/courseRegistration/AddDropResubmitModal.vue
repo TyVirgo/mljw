@@ -425,12 +425,14 @@ function dismissSubmitConfirm() {
   submitConfirmVisible.value = false
 }
 
-/** 确认后整单提交为待审批（剔除已取消行，写回附件） */
+/**
+ * 确认后整单提交为待审批（增量 ce：含已取消行永久写回；写回附件）
+ * @deprecated 旧 bf 曾剔除 cancelled；现保留供详情/审批只读展示
+ */
 function confirmSubmitResubmit() {
   submitConfirmVisible.value = false
-  const items = workingItems.value
-    .filter((item) => String(item?.lineDecision || '').trim() !== 'cancelled')
-    .map((item) => ({ ...item }))
+  // 增量 ce：全部工作行（含 cancelled）一并提交
+  const items = workingItems.value.map((item) => ({ ...item }))
   emit('submit', {
     application: props.application,
     items,

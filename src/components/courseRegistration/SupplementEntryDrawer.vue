@@ -51,6 +51,7 @@ function createEmptyForm() {
     canDrop: false,
     canRetake: false,
     bypassPrerequisite: false,
+    /** @deprecated 增量 bo：表单改为超毕业付费；保留字段兼容旧行加载 */
     bypassCreditMax: false,
     creditBypassExtra: 3,
     allowFutureMandatory: false,
@@ -61,12 +62,17 @@ function createEmptyForm() {
     allowCoreSectionSwitchRetake: false,
     coreSectionSwitchRetakeSections: [],
     allowFutureElective: false,
+    /** 增量 bo：超出毕业学分的选修课付费申请 */
+    allowGradExcessPaidElective: false,
     allowDropBelowCreditMin: false,
     /** 退课破最低：学分地板 0–11 */
     dropBelowCreditMinFloor: 0,
     futureElectiveGeCredits: 3,
     futureElectiveMeCredits: 3,
     futureElectiveMeCategoryKeys: [],
+    gradExcessPaidGeCredits: 1,
+    gradExcessPaidMeCredits: 1,
+    gradExcessPaidMeCategoryKeys: [],
     prereqCourseCodes: [],
     prereqValidUntil: '',
     permissionHours: {
@@ -95,6 +101,19 @@ function toggleMeCategory(key, checked) {
   if (checked) set.add(key)
   else set.delete(key)
   form.value.futureElectiveMeCategoryKeys = [...set]
+}
+
+/** 超毕业付费：ME 类别是否勾选 */
+function isPaidMeCategoryChecked(key) {
+  return (form.value.gradExcessPaidMeCategoryKeys || []).includes(key)
+}
+
+/** 超毕业付费：切换 ME 类别 */
+function togglePaidMeCategory(key, checked) {
+  const set = new Set(form.value.gradExcessPaidMeCategoryKeys || [])
+  if (checked) set.add(key)
+  else set.delete(key)
+  form.value.gradExcessPaidMeCategoryKeys = [...set]
 }
 
 function toSessionValue(raw) {
@@ -156,7 +175,7 @@ watch(
       canDrop: parentOn && n.canDrop,
       canRetake: parentOn && n.canRetake,
       bypassPrerequisite: n.bypassPrerequisite,
-      bypassCreditMax: n.bypassCreditMax,
+      bypassCreditMax: false,
       creditBypassExtra: n.creditBypassExtra > 0 ? n.creditBypassExtra : 3,
       allowFutureMandatory: n.allowFutureMandatory,
       futureMandatorySections: normalizeWhitelistSectionRefs(n.futureMandatorySections),
@@ -167,6 +186,7 @@ watch(
       allowCoreSectionSwitchRetake: false,
       coreSectionSwitchRetakeSections: [],
       allowFutureElective: n.allowFutureElective,
+      allowGradExcessPaidElective: n.allowGradExcessPaidElective,
       allowDropBelowCreditMin: n.allowDropBelowCreditMin,
       dropBelowCreditMinFloor:
         n.dropBelowCreditMinFloor != null && Number.isFinite(Number(n.dropBelowCreditMinFloor))
@@ -177,6 +197,11 @@ watch(
       futureElectiveMeCredits:
         n.futureElectiveMeCredits > 0 ? n.futureElectiveMeCredits : 3,
       futureElectiveMeCategoryKeys: [...(n.futureElectiveMeCategoryKeys || [])],
+      gradExcessPaidGeCredits:
+        n.gradExcessPaidGeCredits > 0 ? n.gradExcessPaidGeCredits : 1,
+      gradExcessPaidMeCredits:
+        n.gradExcessPaidMeCredits > 0 ? n.gradExcessPaidMeCredits : 1,
+      gradExcessPaidMeCategoryKeys: [...(n.gradExcessPaidMeCategoryKeys || [])],
       prereqCourseCodes: [...(prereq?.courseCodes || [])],
       prereqValidUntil: toSessionValue(prereq?.validUntil || ''),
       permissionHours: hours,
@@ -401,11 +426,10 @@ function buildPatch() {
     canDrop: form.value.canDrop,
     canRetake: form.value.canRetake,
     bypassPrerequisite: form.value.bypassPrerequisite,
-    bypassCreditMax: form.value.bypassCreditMax,
+    /** 增量 bo：不再从表单写入学期超分 */
+    bypassCreditMax: false,
     bypassCreditMin: false,
-    creditBypassExtra: form.value.bypassCreditMax
-      ? Math.min(3, Math.max(1, Number(form.value.creditBypassExtra) || 3))
-      : 0,
+    creditBypassExtra: 0,
     allowFutureMandatory: form.value.allowFutureMandatory,
     futureMandatorySections: form.value.allowFutureMandatory
       ? normalizeWhitelistSectionRefs(form.value.futureMandatorySections)
@@ -419,6 +443,7 @@ function buildPatch() {
     allowCoreSectionSwitchRetake: false,
     coreSectionSwitchRetakeSections: [],
     allowFutureElective: form.value.allowFutureElective,
+    allowGradExcessPaidElective: form.value.allowGradExcessPaidElective,
     allowDropBelowCreditMin: form.value.allowDropBelowCreditMin,
     dropBelowCreditMinFloor: form.value.allowDropBelowCreditMin
       ? Math.min(11, Math.max(0, Math.floor(Number(form.value.dropBelowCreditMinFloor) || 0)))
@@ -431,6 +456,15 @@ function buildPatch() {
       : 0,
     futureElectiveMeCategoryKeys: form.value.allowFutureElective
       ? [...(form.value.futureElectiveMeCategoryKeys || [])]
+      : [],
+    gradExcessPaidGeCredits: form.value.allowGradExcessPaidElective
+      ? Math.max(1, Number(form.value.gradExcessPaidGeCredits) || 1)
+      : 0,
+    gradExcessPaidMeCredits: form.value.allowGradExcessPaidElective
+      ? Math.max(1, Number(form.value.gradExcessPaidMeCredits) || 1)
+      : 0,
+    gradExcessPaidMeCategoryKeys: form.value.allowGradExcessPaidElective
+      ? [...(form.value.gradExcessPaidMeCategoryKeys || [])]
       : [],
     prereqCourseCodes: codes,
     permissionHours: syncGatedHoursFromParent(form.value.permissionHours),
@@ -471,7 +505,7 @@ function handleSave() {
   if (
     !form.value.supplement &&
     !form.value.bypassPrerequisite &&
-    !form.value.bypassCreditMax &&
+    !form.value.allowGradExcessPaidElective &&
     !form.value.allowFutureMandatory &&
     !form.value.allowFutureElective &&
     !form.value.allowDropBelowCreditMin &&
@@ -480,10 +514,15 @@ function handleSave() {
     formError.value = t('courseRegistration.whitelist.permissionAnyRequired')
     return
   }
-  if (form.value.bypassCreditMax) {
-    const extra = Number(form.value.creditBypassExtra)
-    if (!Number.isFinite(extra) || extra < 1 || extra > 3) {
-      formError.value = t('courseRegistration.whitelist.creditBypassExtraInvalid')
+  if (form.value.allowGradExcessPaidElective) {
+    const ge = Number(form.value.gradExcessPaidGeCredits)
+    const me = Number(form.value.gradExcessPaidMeCredits)
+    if (!Number.isFinite(ge) || ge < 1 || !Number.isFinite(me) || me < 1) {
+      formError.value = t('courseRegistration.whitelist.gradExcessPaidCreditsRequired')
+      return
+    }
+    if (!(form.value.gradExcessPaidMeCategoryKeys || []).length) {
+      formError.value = t('courseRegistration.whitelist.gradExcessPaidMeCategoryRequired')
       return
     }
   }
@@ -537,8 +576,8 @@ function handleSave() {
         canDrop: form.value.canDrop,
         canRetake: form.value.canRetake,
         bypassPrerequisite: form.value.bypassPrerequisite,
-        bypassCreditMax: form.value.bypassCreditMax,
-        creditBypassExtra: form.value.creditBypassExtra,
+        bypassCreditMax: false,
+        creditBypassExtra: 0,
         allowFutureMandatory: form.value.allowFutureMandatory,
         futureMandatorySections: form.value.futureMandatorySections,
         allowCoreSectionSwitchAdd: form.value.allowCoreSectionSwitchAdd,
@@ -546,6 +585,10 @@ function handleSave() {
         allowCoreSectionSwitchRetake: false,
         coreSectionSwitchRetakeSections: [],
         allowFutureElective: form.value.allowFutureElective,
+        allowGradExcessPaidElective: form.value.allowGradExcessPaidElective,
+        gradExcessPaidGeCredits: form.value.gradExcessPaidGeCredits,
+        gradExcessPaidMeCredits: form.value.gradExcessPaidMeCredits,
+        gradExcessPaidMeCategoryKeys: form.value.gradExcessPaidMeCategoryKeys,
         allowDropBelowCreditMin: form.value.allowDropBelowCreditMin,
         dropBelowCreditMinFloor: form.value.dropBelowCreditMinFloor,
         futureElectiveGeCredits: form.value.futureElectiveGeCredits,
@@ -712,32 +755,13 @@ function handleSave() {
             </label>
           </div>
           <div class="permission-l1">
-            <label
-              class="checkbox-row credit-bypass-inline"
-              :class="{ 'is-disabled': permissionsLocked }"
-            >
+            <label class="checkbox-row" :class="{ 'is-disabled': permissionsLocked }">
               <input
-                v-model="form.bypassCreditMax"
+                v-model="form.allowGradExcessPaidElective"
                 type="checkbox"
                 :disabled="permissionsLocked"
               />
-              <span class="credit-bypass-inline-text">
-                {{
-                  t('courseRegistration.whitelist.perm.bypassCreditMin') +
-                  t('courseRegistration.whitelist.creditBypassInlineSep') +
-                  t('courseRegistration.whitelist.creditBypassExtraLabel')
-                }}
-                <input
-                  v-model.number="form.creditBypassExtra"
-                  type="number"
-                  min="1"
-                  max="3"
-                  step="1"
-                  class="inline-number"
-                  :disabled="permissionsLocked || !form.bypassCreditMax"
-                />
-                {{ t('courseRegistration.whitelist.creditBypassExtraUnit') }}
-              </span>
+              {{ t('courseRegistration.whitelist.perm.allowGradExcessPaidElective') }}
             </label>
           </div>
           <div class="permission-l1">
@@ -908,6 +932,64 @@ function handleSave() {
                 type="checkbox"
                 :checked="isMeCategoryChecked(opt.key)"
                 @change="toggleMeCategory(opt.key, $event.target.checked)"
+              />
+              {{ t(opt.labelKey) }}
+            </label>
+          </div>
+        </div>
+      </template>
+
+      <!-- 增量 bo：超毕业选修付费额度（对齐未来学期选修展开） -->
+      <template v-if="form.allowGradExcessPaidElective">
+        <div class="future-elective-block">
+          <p class="field-label">
+            {{ t('courseRegistration.whitelist.gradExcessPaidConfigLabel') }}
+            <span class="req">*</span>
+          </p>
+          <div class="future-elective-credits">
+            <label class="future-elective-credit-field">
+              <span>{{ t('courseRegistration.whitelist.gradExcessPaidGeLabel') }}</span>
+              <input
+                v-model.number="form.gradExcessPaidGeCredits"
+                type="number"
+                min="1"
+                max="30"
+                step="1"
+                class="hours-input"
+                :disabled="permissionsLocked"
+              />
+              <span class="muted">{{ t('courseRegistration.whitelist.gradExcessPaidCreditUnit') }}</span>
+            </label>
+            <label class="future-elective-credit-field">
+              <span>{{ t('courseRegistration.whitelist.gradExcessPaidMeLabel') }}</span>
+              <input
+                v-model.number="form.gradExcessPaidMeCredits"
+                type="number"
+                min="1"
+                max="30"
+                step="1"
+                class="hours-input"
+                :disabled="permissionsLocked"
+              />
+              <span class="muted">{{ t('courseRegistration.whitelist.gradExcessPaidCreditUnit') }}</span>
+            </label>
+          </div>
+          <p class="field-label">
+            {{ t('courseRegistration.whitelist.gradExcessPaidMeCategories') }}
+            <span class="req">*</span>
+          </p>
+          <div class="me-category-grid">
+            <label
+              v-for="opt in meCategoryOptions"
+              :key="`paid-${opt.key}`"
+              class="checkbox-row"
+              :class="{ 'is-disabled': permissionsLocked }"
+            >
+              <input
+                type="checkbox"
+                :checked="isPaidMeCategoryChecked(opt.key)"
+                :disabled="permissionsLocked"
+                @change="togglePaidMeCategory(opt.key, $event.target.checked)"
               />
               {{ t(opt.labelKey) }}
             </label>

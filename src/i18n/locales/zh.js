@@ -99,7 +99,8 @@ export default {
     crsRegister: '在线选课',
     crsAddDrop: '加退课/重修申请',
     crsWaitlist: '候补结果',
-    crsPayment: '课程缴费',
+    // 增量 bw：侧栏标明所属财务模块
+    crsPayment: '课程缴费（财务模块）',
     crsResult: '我的课程',
     crsStudyPlan: '学术情况',
   },
@@ -2111,22 +2112,24 @@ export default {
         line2: '请尽快登录系统「课程缴费」完成缴费，逾期未缴课程将不计选上。',
         signoff: '教务处（演示）',
       },
-      /** 列表操作短文案；弹窗标题仍用 regenOrderTitle */
-      regenOrder: '生成订单',
+      /** 增量 bp：列表短文案改为缴费延期（原「生成订单」）；仅逾期待缴可见 */
+      regenOrder: '缴费延期',
       abortApplication: '终止申请',
       abortConfirm: '确认终止 {name} 的申请并取消待付款账单？此操作不可恢复（演示）。',
       abortConfirmRejected: '确认终止 {name} 的已驳回申请？终止后学生不可再重新提交（演示）。',
       abortSuccess: '已终止 {name} 的申请与账单',
       abortSuccessRejected: '已终止 {name} 的申请',
       abortNotAllowed: '当前状态不可终止（仅已通过且待付款，或已驳回）',
-      regenOrderTitle: '重新生成订单（延期缴费）',
-      regenOrderHint: '将为本申请下全部未缴课程设置统一的新缴费截止时间（演示）。',
+      // 增量 bp：弹窗对齐白名单再次开放——选新缴费截止
+      regenOrderTitle: '缴费时间延期',
+      regenOrderHint:
+        '缴费已逾期。请选择新的缴费截止时间；将为本申请下全部未缴课程统一延期（演示，对齐白名单再次开放）。',
       regenOldDue: '原缴费截止',
       regenNewDue: '新缴费截止',
       regenConfirm: '确认延期',
       regenDueMustFuture: '新截止时间必须晚于当前时刻',
       regenFailed: '延期失败，请重试',
-      regenSuccess: '已重新生成订单并更新缴费截止（演示）',
+      regenSuccess: '已延期缴费截止（演示）',
       submittedAt: '提交时间',
       status: '状态',
       review: '审批',
@@ -2340,7 +2343,7 @@ export default {
       inviteHoursUnit: '小时',
       capacityHint: '加课申请不可突破课程/分组原有容量；白名单不自动通过审批或缴费。',
       formHint:
-        '① 新增须先选择学生，再配置权限。\n② 左列展示申请窗口时段，并配置「换组 / 先修豁免 / 突破学分 / 退课低于12 / 未来学期必修·选修」（默认窗口期内生效，不配延期小时）。\n③ 右列「允许加退课/重修申请」为学期申请窗口外的延期开门（默认不勾选；勾选后设延期申请时长）；其下二级仅「可加课 / 可退课 / 可重修」。\n④ 「课程豁免先修课」所选为要豁免先修要求的目标课程（非先修课本身），仅作用于加课申请；在线选课仍校验先修。\n⑤ 「允许突破本学期学分要求」勾选后可设可超学分（1–3）。\n⑥ 「允许添加未来学期必修课申请」须在下方选择具体课号+分组；仅清单内分组进入加课池。\n⑦ 「允许添加未来学期选修课申请」须分别填写 GE/ME 学分，并选择 ME 课程组类别。\n⑧ 「退课允许低于12学分」仅作用于纯退课申请，勾选后须设学分最低为 X 分，退课后净学分不得低于 X。',
+        '① 新增须先选择学生，再配置权限。\n② 左列展示申请窗口时段，并配置「换组 / 先修豁免 / 超毕业选修付费 / 退课低于12 / 未来学期必修·选修」（默认窗口期内生效，不配延期小时）。\n③ 右列「允许加退课/重修申请」为学期申请窗口外的延期开门（默认不勾选；勾选后设延期申请时长）；其下二级仅「可加课 / 可退课 / 可重修」。\n④ 「课程豁免先修课」所选为要豁免先修要求的目标课程（非先修课本身），仅作用于加课申请；在线选课仍校验先修。\n⑤ 「允许添加超出毕业学分的选修课付费申请」勾选后须填 GE/ME 额外付费学分并选 ME 课程组类别；超毕业部分按超额计费且不超过开通额度。\n⑥ 「允许添加未来学期必修课申请」须在下方选择具体课号+分组；仅清单内分组进入加课池。\n⑦ 「允许添加未来学期选修课申请」须分别填写 GE/ME 学分，并选择 ME 课程组类别。\n⑧ 「退课允许低于12学分」仅作用于纯退课申请，勾选后须设学分最低为 X 分，退课后净学分不得低于 X。',
       futureElectiveConfigLabel: '未来学期选修额度',
       futureElectiveGeGroupHint:
         'GE：符合该生选课范围的公共选修视为一个大课程组，只需填写学分。',
@@ -2354,8 +2357,17 @@ export default {
         group4of3: '课程4选3',
         group3of2: '课程3选2',
         group2of1: '课程2选1',
-        ordinary: 'ME选课',
+        ordinary: 'ME 选课',
       },
+      /** 增量 bo：超毕业选修付费 */
+      gradExcessPaidConfigLabel: '超出毕业学分的选修课付费额度',
+      gradExcessPaidGeLabel: 'GE额外',
+      gradExcessPaidMeLabel: 'ME额外',
+      gradExcessPaidCreditUnit: '付费学分',
+      gradExcessPaidMeCategories: 'ME课程组允许选择类别',
+      gradExcessPaidCreditsRequired: '请填写 GE 与 ME 额外付费学分（均须 ≥1）',
+      gradExcessPaidMeCategoryRequired: '请至少选择一类 ME 课程组类别',
+
       hoursInlineSep: '，',
       inviteHoursPrefix: '延期申请时长为',
       sectionPickEmpty: '未选则默认全部（符合已选学生的弹框课组）',
@@ -2414,8 +2426,9 @@ export default {
         bypassCreditMin: '允许突破本学期学分要求',
         allowFutureMandatory: '允许添加未来学期必修课申请',
         allowFutureElective: '允许添加未来学期选修课申请',
+        allowGradExcessPaidElective: '允许添加超出毕业学分的选修课付费申请',
         allowDropBelowCreditMin: '退课允许低于12学分',
-        allowCoreSectionSwitch: '本学期必修课允许换组',
+        allowCoreSectionSwitch: '本学期必修课加退允许换组',
       },
       /** 与 perm.allowDropBelowCreditMin 拼成「…，学分最低为 X 分」 */
       dropBelowMinInlineSep: '，',
@@ -3092,12 +3105,13 @@ export default {
         group4of3: '课程4选3',
         group3of2: '课程3选2',
         group2of1: '课程2选1',
-        ordinary: 'ME选课',
+        ordinary: 'ME 选课',
         short: {
           group4of3: '课程4选3',
           group3of2: '课程3选2',
           group2of1: '课程2选1',
-          ordinary: 'ME选课',
+          // 增量 cn：ME 与「选课」之间空一格
+          ordinary: 'ME 选课',
         },
       },
       meGroupCourseCountExceeded:
@@ -3313,7 +3327,8 @@ export default {
         group4of3: '课程4选3',
         group3of2: '课程3选2',
         group2of1: '课程2选1',
-        ordinary: 'ME选课',
+        // 增量 cn：与 meGroup.short.ordinary 一致
+        ordinary: 'ME 选课',
       },
       pickSection: '选择教学分组',
       detailSectionBasic: '基本信息',
@@ -3483,7 +3498,8 @@ export default {
       needAddLabel: '是否需要加课',
       needRetakeLabel: '是否需要重修',
       needDropRequired: '请确认是否需要退课',
-      intentFlagsRequired: '请至少选择一项：退课、加课或重修',
+      // 增量 bx：列举顺序与单选一致（加课→重修→退课）
+      intentFlagsRequired: '请至少选择一项：加课、重修或退课',
       needDropNotAllowed: '当前权限不可同时退课，仅可提交本主类型申请。',
       applicationReason: '申请说明',
       applicationReasonPlaceholder: '请填写申请说明',
@@ -3541,6 +3557,10 @@ export default {
         matrixRowGrad: '毕业',
         matrixRowSelectedRequired: '已选/要求',
         matrixRowUnfinishedDue: '未修/因修',
+        /** @deprecated 增量 ci：图示2 横排已去掉左侧 GE/ME 行头 */
+        matrixRowGeDetail: 'GE',
+        /** @deprecated 增量 ci：图示2 横排已去掉左侧 GE/ME 行头 */
+        matrixRowMeDetail: 'ME',
         /** @deprecated 矩阵表已拆列表头，不再使用长表头 */
         termSelectedTotalRequired: '学期学分 已选/总要求（要求+因修未修）',
         /** 学期选修：已选/要求（要求=GE+ME 学期要求，不含因修未修） */
@@ -3566,6 +3586,11 @@ export default {
           '选修课加课/退课须在在线选课第三轮开放后进行（第三轮：{start} – {end}）。',
         round3ElectiveWindowUnset:
           '选修课加课/退课须在在线选课第三轮开放后进行；当前未配置第三轮时间。',
+        /** 增量 bs：蓝 tip 收起摘要 */
+        situationTipTitle: '学分与选课说明',
+        situationTipCollapsedHint: '含落下未修、不及格学分、第三轮选课时间；点击展开',
+        situationTipExpand: '展开',
+        situationTipCollapse: '收起',
         /**
          * @deprecated 已并入二次申请红字；蓝底不再展示
          */
@@ -3626,6 +3651,10 @@ export default {
       formNotesTitleRetake: '重修申请说明',
       formNotesTitleAddDrop: '加退关联申请说明',
       formNotesTitleRetakeDrop: '重修（含退课）申请说明',
+      /** 增量 bs：申请说明收起摘要 */
+      formNotesCollapsedHint: '共 {count} 条说明，点击展开查看',
+      formNotesExpand: '展开',
+      formNotesCollapse: '收起',
       formNotesOneCourse: '每个清单可添加多门课程。',
       formNotesDropOnly: '退课请确认起止周与上课时间地点无误；特殊通道退课请上传证明材料。',
       formNotesDropThenAdd: '联合加退请先完成退课再选择加课。',
@@ -3732,9 +3761,16 @@ export default {
       /** 加课 ME 组：已达 minPick，不可再选组内其它课 */
       meGroupPickCapReached:
         '本组为 {total} 选 {min}，已选满 {min} 门，不可再选本组其它课',
-      /** 学期超出学分字段旁 tip（白名单才展示；demo 仍展示） */
+      /** 学期超出学分字段旁 tip（增量 cb：demo 常显字段；文案说明正式口径） */
       fieldTermExcessCreditsTip:
-        '开了白名单允许超出学期学分的学生才展示这个字段，否则学生不允许超出学期学分也不展示这个字段',
+        '正式环境：开了白名单允许超出学期学分的学生才展示此字段；Demo 为便于验收仍常显，无超出时可显示 0。',
+      /** 增量 ca：毕业超出学分（计费）字段 tip */
+      fieldGradExcessCreditsTip:
+        '仅统计加课相对毕业要求仍超出、且需计费的学分；不含重修全额计费学分。无超出时不展示本字段与加课预估费用。',
+      /** 增量 ca：加课预估费用 tip（单价 + 计费口径） */
+      feeEstimateAddTip:
+        '仅对「毕业超出学分（计费）」计费。1学分单价：文科 {arts} RMB / 理科 {science} RMB / 商科 {business} RMB。',
+      /** @deprecated 增量 cc：重修原课区已不再展示该操作提示；保留键避免旧引用 */
       retakeOriginalListHint: '先确认挂科/可提升原课，再点「选择重修课程」挑选本学期开班。',
       retakeOriginalEmpty: '当前重修类型下暂无匹配的成绩单原课',
       pickRetakeCourseForOriginal: '选择重修课程',
@@ -3915,6 +3951,10 @@ export default {
       /** 申请弹窗说明区：本单通过后课表预览 */
       applicationSchedulePreviewButton: '课程预览',
       applicationSchedulePreviewTitle: '课程预览',
+      // 增量 bz：申请弹窗左右分栏拖拽
+      splitPaneDragLabel: '调整左右分栏宽度',
+      splitPaneDragHint: '拖动调整左右宽度；双击恢复默认',
+
       /** 拟退移除被加课/重修依赖时 tooltip */
       dropRemoveBlockedTip: '请先移除{courses}，再移除该课程的退课',
       dropRemoveDependsAdd: '加课',

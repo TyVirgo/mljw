@@ -99,7 +99,8 @@ export default {
     crsRegister: 'Online Registration',
     crsAddDrop: 'Add/Drop/Retake Application',
     crsWaitlist: 'Waitlist Result',
-    crsPayment: 'Course Payment',
+    // Increment bw: sidebar label notes finance module
+    crsPayment: 'Course Payment (Finance Module)',
     crsStudyPlan: 'Study Plan',
     crsResult: 'My Courses',
   },
@@ -2164,8 +2165,8 @@ export default {
           'Please complete payment in Course Payment soon. Overdue unpaid courses will not count as registered.',
         signoff: 'Academic Affairs (demo)',
       },
-      /** List action short label; modal title stays regenOrderTitle */
-      regenOrder: 'Generate order',
+      /** Increment bp: list short label = extend payment (was Generate order); overdue+pending only */
+      regenOrder: 'Extend payment',
       abortApplication: 'Terminate application',
       abortConfirm:
         'Terminate application for {name} and cancel the pending bill? This cannot be undone (demo).',
@@ -2174,15 +2175,16 @@ export default {
       abortSuccess: 'Terminated application and bill for {name}',
       abortSuccessRejected: 'Terminated application for {name}',
       abortNotAllowed: 'Cannot terminate (only approved+pending payment, or rejected)',
-      regenOrderTitle: 'Regenerate order (extend due)',
+      // Increment bp: modal aligned with whitelist reopen — pick new payment due
+      regenOrderTitle: 'Extend payment due',
       regenOrderHint:
-        'Sets one new payment due time for all unpaid courses under this application (demo).',
+        'Payment is overdue. Choose a new due time for all unpaid courses under this application (demo; same idea as whitelist reopen).',
       regenOldDue: 'Previous due',
       regenNewDue: 'New payment due',
       regenConfirm: 'Confirm extension',
       regenDueMustFuture: 'New due time must be later than now',
       regenFailed: 'Extension failed. Please retry.',
-      regenSuccess: 'Order regenerated and payment due updated (demo)',
+      regenSuccess: 'Payment due extended (demo)',
       submittedAt: 'Submitted',
       status: 'Status',
       review: 'Review',
@@ -2399,7 +2401,7 @@ export default {
       dropBelowMinInlineSep: ', ',
       capacityHint: 'Add applications cannot exceed original section capacity; whitelist does not auto-approve or skip fees.',
       formHint:
-        '① Create flow: select student(s) first, then configure permissions.\n② Left column shows the application window and in-window exceptions (section switch, prereq waiver, over-credit, drop below 12, future mandatory/elective)—no extension hours.\n③ Right column “Allow Add/Drop/Retake applications” is out-of-window extension access (unchecked by default; set extension duration when enabled); its only second-level options are Can Add / Can Drop / Can Retake.\n④ “Course prereq waiver” selects the target course whose prerequisites are waived (not the prerequisite courses themselves); applies only to add applications; online registration still checks prerequisites.\n⑤ “Allow exceeding term credit requirements” lets you set over-credit allowance (1–3).\n⑥ “Allow add application for future-term mandatory courses” requires selecting course+section pairs in the block below; only listed sections enter the add pool.\n⑦ “Allow add application for future-term elective courses” requires GE and ME credit amounts and at least one ME course-group category.\n⑧ “Allow Drop below 12-credit minimum” applies to Drop-only applications; when enabled, set a credit floor X and post-drop credits must be ≥ X.',
+        '① Create flow: select student(s) first, then configure permissions.\n② Left column shows the application window and in-window exceptions (section switch, prereq waiver, paid graduation-excess electives, drop below 12, future mandatory/elective)—no extension hours.\n③ Right column “Allow Add/Drop/Retake applications” is out-of-window extension access (unchecked by default; set extension duration when enabled); its only second-level options are Can Add / Can Drop / Can Retake.\n④ “Course prereq waiver” selects the target course whose prerequisites are waived (not the prerequisite courses themselves); applies only to add applications; online registration still checks prerequisites.\n⑤ “Allow paid elective adds beyond graduation credits” requires GE/ME paid-credit amounts and ME course-group categories; bill only the excess over graduation remaining, capped by the whitelist allowance.\n⑥ “Allow add application for future-term mandatory courses” requires selecting course+section pairs in the block below; only listed sections enter the add pool.\n⑦ “Allow add application for future-term elective courses” requires GE and ME credit amounts and at least one ME course-group category.\n⑧ “Allow Drop below 12-credit minimum” applies to Drop-only applications; when enabled, set a credit floor X and post-drop credits must be ≥ X.',
       futureElectiveConfigLabel: 'Future-term elective allowance',
       futureElectiveGeGroupHint:
         'GE: all general electives in the student’s selectable scope form one large group; enter credits only.',
@@ -2413,8 +2415,16 @@ export default {
         group4of3: 'Pick 3 of 4',
         group3of2: 'Pick 2 of 3',
         group2of1: 'Pick 1 of 2',
-        ordinary: 'Ordinary ME',
+        ordinary: 'ME elective',
       },
+      gradExcessPaidConfigLabel: 'Paid elective allowance beyond graduation credits',
+      gradExcessPaidGeLabel: 'GE extra',
+      gradExcessPaidMeLabel: 'ME extra',
+      gradExcessPaidCreditUnit: 'paid credits',
+      gradExcessPaidMeCategories: 'ME course groups allowed to select',
+      gradExcessPaidCreditsRequired: 'Enter GE and ME paid credits (each ≥ 1)',
+      gradExcessPaidMeCategoryRequired: 'Select at least one ME course-group category',
+
       hoursInlineSep: ', ',
       inviteHoursPrefix: 'extension duration ',
       sectionPickEmpty:
@@ -2477,8 +2487,10 @@ export default {
         bypassCreditMin: 'Allow exceeding term credit requirements',
         allowFutureMandatory: 'Allow add application for future-term mandatory courses',
         allowFutureElective: 'Allow add application for future-term elective courses',
+        allowGradExcessPaidElective:
+          'Allow paid elective adds beyond graduation credits',
         allowDropBelowCreditMin: 'Allow Drop below 12-credit minimum',
-        allowCoreSectionSwitch: 'Allow same-term CORE section switch',
+        allowCoreSectionSwitch: 'Allow same-term CORE add/drop section switch',
       },
     },
     result: {
@@ -3573,7 +3585,8 @@ export default {
       needAddLabel: 'Need to add a course?',
       needRetakeLabel: 'Need to retake a course?',
       needDropRequired: 'Please confirm whether you need to drop a course',
-      intentFlagsRequired: 'Select at least one of: drop, add, or retake',
+      // Increment bx: list order matches radios (add → retake → drop)
+      intentFlagsRequired: 'Select at least one of: add, retake, or drop',
       needDropNotAllowed:
         'Linked drop is not allowed with your current permissions; submit the primary type only.',
       applicationReason: 'Application Notes',
@@ -3632,6 +3645,10 @@ export default {
         matrixRowGrad: 'Graduation',
         matrixRowSelectedRequired: 'Selected/Required',
         matrixRowUnfinishedDue: 'Unfinished/Due',
+        /** @deprecated Increment ci: GE/ME row headers removed */
+        matrixRowGeDetail: 'GE',
+        /** @deprecated Increment ci: GE/ME row headers removed */
+        matrixRowMeDetail: 'ME',
         /** @deprecated Matrix uses split headers */
         termSelectedTotalRequired:
           'Term Credits Selected/Total Required (Required+Catch-up)',
@@ -3658,6 +3675,12 @@ export default {
           'Elective add/drop is allowed only after Round 3 online registration opens (Round 3: {start} – {end}).',
         round3ElectiveWindowUnset:
           'Elective add/drop is allowed only after Round 3 online registration opens; Round 3 times are not configured.',
+        /** Increment bs: collapsed blue tip summary */
+        situationTipTitle: 'Credit & registration notes',
+        situationTipCollapsedHint:
+          'Includes fallen-behind credits, failed credits, and Round 3 window; click to expand',
+        situationTipExpand: 'Expand',
+        situationTipCollapse: 'Collapse',
         /**
          * @deprecated Merged into second-application red tip; no longer shown in blue tip
          */
@@ -3721,6 +3744,10 @@ export default {
       formNotesTitleRetake: 'Retake application notes',
       formNotesTitleAddDrop: 'Linked Add/Drop notes',
       formNotesTitleRetakeDrop: 'Retake (with Drop) application notes',
+      /** Increment bs: collapsed form notes summary */
+      formNotesCollapsedHint: '{count} note(s); click to expand',
+      formNotesExpand: 'Expand',
+      formNotesCollapse: 'Collapse',
       formNotesOneCourse: 'You may add multiple courses in each list.',
       formNotesDropOnly:
         'Confirm week range and day/time/venue before dropping; special-channel drops need supporting documents.',
@@ -3830,7 +3857,13 @@ export default {
       meGroupPickCapReached:
         'This group is {total} choose {min}; {min} already selected, cannot select other courses in the group',
       fieldTermExcessCreditsTip:
-        'This field is shown only for students on the whitelist who may exceed term credit limits; otherwise students cannot exceed term credits and the field is hidden',
+        'Production: shown only for whitelist students who may exceed term credits. Demo always shows this field for review (may be 0 when there is no excess).',
+      // Increment ca: graduation excess + add fee tips
+      fieldGradExcessCreditsTip:
+        'Billable credits from add courses that still exceed graduation requirements; excludes full retake billable credits. Hidden when there is no excess (with add fee estimate).',
+      feeEstimateAddTip:
+        'Charged only on graduation excess (billable) credits. Per credit: Arts {arts} RMB / Science {science} RMB / Business {business} RMB.',
+      /** @deprecated Increment cc: retake original hint no longer shown; key kept for old refs */
       retakeOriginalListHint:
         'Confirm failed/improve originals first, then choose this-term offerings via Select retake course.',
       retakeOriginalEmpty: 'No matching transcript originals for this retake type',
@@ -4031,6 +4064,9 @@ export default {
       schedulePreviewEmpty: 'No timetable slots yet',
       /** Application form: post-approval timetable preview */
       applicationSchedulePreviewButton: 'Course Preview',
+      // Increment bz: add/drop split pane drag handle
+      splitPaneDragLabel: 'Resize left and right panes',
+      splitPaneDragHint: 'Drag to resize; double-click to reset',
       applicationSchedulePreviewTitle: 'Course Preview',
       /** Drop remove blocked when add/retake depends on the freed slot/credits */
       dropRemoveBlockedTip: 'Remove {courses} first, then remove this drop',

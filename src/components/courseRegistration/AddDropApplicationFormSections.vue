@@ -2,7 +2,7 @@
 /**
  * 加退重修申请弹窗分节表单（对齐学籍异动 section-bar）
  */
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { useAppI18n } from '../../composables/useAppI18n.js'
 import CourseRegistrationCallout from './CourseRegistrationCallout.vue'
 import {
@@ -138,6 +138,109 @@ const emit = defineEmits([
 const { t, isZh } = useAppI18n()
 const timeLocale = computed(() => (isZh.value ? 'zh' : 'en'))
 
+/** 增量 co：默认左栏加宽，避免学分条 GE/ME 胶囊默认缩略 */
+const SPLIT_LEFT_DEFAULT_PERCENT = 56
+const SPLIT_LEFT_MIN_PERCENT = 36
+const SPLIT_LEFT_MAX_PERCENT = 68
+
+/** 分栏根节点，用于按容器宽度算百分比 */
+const splitRootRef = ref(null)
+/** 左栏宽度百分比 */
+const leftWidthPercent = ref(SPLIT_LEFT_DEFAULT_PERCENT)
+/** 是否正在拖拽分栏 */
+const isSplitDragging = ref(false)
+
+/** 拖拽过程中挂在 window 上的监听，卸载时清理 */
+let splitPointerMoveHandler = null
+let splitPointerUpHandler = null
+
+/**
+ * 将左栏百分比限制在允许范围内
+ * @param {number} percent 原始百分比
+ * @returns {number}
+ */
+function clampSplitLeftPercent(percent) {
+  const n = Number(percent)
+  if (!Number.isFinite(n)) return SPLIT_LEFT_DEFAULT_PERCENT
+  return Math.min(SPLIT_LEFT_MAX_PERCENT, Math.max(SPLIT_LEFT_MIN_PERCENT, n))
+}
+
+/** 仅移除 window 上的分栏拖拽监听（不改拖拽态） */
+function clearSplitDragListeners() {
+  if (splitPointerMoveHandler) {
+    window.removeEventListener('pointermove', splitPointerMoveHandler)
+    splitPointerMoveHandler = null
+  }
+  if (splitPointerUpHandler) {
+    window.removeEventListener('pointerup', splitPointerUpHandler)
+    window.removeEventListener('pointercancel', splitPointerUpHandler)
+    splitPointerUpHandler = null
+  }
+}
+
+/** 解除分栏拖拽监听并结束拖拽态 */
+function teardownSplitDragListeners() {
+  clearSplitDragListeners()
+  isSplitDragging.value = false
+}
+
+/**
+ * 开始拖拽中间分栏滑块
+ * @param {PointerEvent} event
+ */
+function onSplitterPointerDown(event) {
+  if (event.button != null && event.button !== 0) return
+  event.preventDefault()
+  const root = splitRootRef.value
+  if (!root) return
+  clearSplitDragListeners()
+  isSplitDragging.value = true
+
+  /**
+   * 按指针横坐标更新左栏百分比
+   * @param {PointerEvent} moveEvent
+   */
+  splitPointerMoveHandler = (moveEvent) => {
+    const rect = root.getBoundingClientRect()
+    if (!rect.width) return
+    const nextPercent = ((moveEvent.clientX - rect.left) / rect.width) * 100
+    leftWidthPercent.value = clampSplitLeftPercent(nextPercent)
+  }
+  splitPointerUpHandler = () => {
+    teardownSplitDragListeners()
+  }
+  window.addEventListener('pointermove', splitPointerMoveHandler)
+  window.addEventListener('pointerup', splitPointerUpHandler)
+  window.addEventListener('pointercancel', splitPointerUpHandler)
+}
+
+/** 双击分栏滑块：恢复默认左右比例 */
+function resetSplitRatio() {
+  leftWidthPercent.value = SPLIT_LEFT_DEFAULT_PERCENT
+}
+
+/**
+ * 键盘微调左栏宽度（左右方向键）
+ * @param {KeyboardEvent} event
+ */
+function onSplitterKeydown(event) {
+  const step = event.shiftKey ? 5 : 2
+  if (event.key === 'ArrowLeft') {
+    leftWidthPercent.value = clampSplitLeftPercent(leftWidthPercent.value - step)
+    event.preventDefault()
+  } else if (event.key === 'ArrowRight') {
+    leftWidthPercent.value = clampSplitLeftPercent(leftWidthPercent.value + step)
+    event.preventDefault()
+  } else if (event.key === 'Home') {
+    resetSplitRatio()
+    event.preventDefault()
+  }
+}
+
+onUnmounted(() => {
+  teardownSplitDragListeners()
+})
+
 const formAttachments = computed(() => {
   const list = Array.isArray(props.form.attachments) ? props.form.attachments : []
   if (list.length) return list
@@ -188,6 +291,14 @@ const sectionBars = computed(() =>
 )
 const noteKeys = computed(() => getAddDropFormNoteKeys(props.form.action))
 const notesTitleKey = computed(() => getAddDropFormNotesTitleKey(props.form.action))
+/** 增量 bs：申请说明默认收起 */
+const formNotesExpanded = ref(false)
+/**
+ * 切换申请说明展开/收起
+ */
+function toggleFormNotesExpanded() {
+  formNotesExpanded.value = !formNotesExpanded.value
+}
 const declarationExtraKey = computed(() => getAddDropDeclarationExtraKey(props.form.action))
 
 const isAddDropLinked = computed(
@@ -419,8 +530,22 @@ const sectionGradExcessCredits = computed(() => {
   return String(Math.max(0, sumAddGraduationExcessBillable(props.feeEstimate)))
 })
 
+/**
+ * 增量 cb：demo 常显学期超出 / 毕业超出 / 加课费用（仅 tip，不因无超出隐藏）
+ * @deprecated 增量 ca 条件显隐已撤回；保留计算属性以免模板误引用时报错
+ */
+const showAddTermExcessField = computed(() => true)
+
+/**
+ * @deprecated 增量 ca 条件显隐已撤回；demo 常显
+ */
+const showAddGradFeeFields = computed(() => true)
+
+/** 加课摘要行列数（demo 固定四列） */
+const addCreditsFieldCount = computed(() => 4)
+
 const feeRateTipText = computed(() =>
-  t('courseRegistration.student.feeRateTip', {
+  t('courseRegistration.student.feeEstimateAddTip', {
     arts: CREDIT_FEE_RATES.arts,
     science: CREDIT_FEE_RATES.science,
     business: CREDIT_FEE_RATES.business,
@@ -882,41 +1007,107 @@ function feeStreamLabel(stream) {
 </script>
 
 <template>
-  <div class="adddrop-sections">
-    <div class="adddrop-sections__pin">
-      <CourseRegistrationCallout variant="rule">
-        <!-- 增量 x：课程预览改到弹窗底栏左侧，说明区仅保留标题+条文 -->
-        <p class="notes-title">{{ t(notesTitleKey) }}</p>
-        <ol class="notes-list">
-          <li v-for="key in noteKeys" :key="key">{{ t(key) }}</li>
-        </ol>
-      </CourseRegistrationCallout>
-
-      <div v-if="termCreditStrip" class="adddrop-form-credit-strip">
-        <AddDropTermCreditStrip
-          :strip="termCreditStrip"
-          :term-catch-up-credits="situationCatchUpCredits || termCatchUpCredits"
-          :application-type="form.action"
-          :show-pending-estimate-tip="showPendingEstimateTip"
-        />
+  <!-- 增量 bt/bz：左右分栏 + 中间可拖拽滑块 -->
+  <div
+    ref="splitRootRef"
+    class="adddrop-sections adddrop-sections--split"
+    :class="{ 'is-split-dragging': isSplitDragging }"
+  >
+    <aside
+      class="adddrop-sections__left"
+      aria-label="credit and schedule preview"
+      :style="{ width: `${leftWidthPercent}%` }"
+    >
+      <div class="adddrop-sections__left-scroll">
+        <div v-if="termCreditStrip" class="adddrop-form-credit-strip">
+          <AddDropTermCreditStrip
+            :strip="termCreditStrip"
+            :term-catch-up-credits="situationCatchUpCredits || termCatchUpCredits"
+            :application-type="form.action"
+            :show-pending-estimate-tip="showPendingEstimateTip"
+            :collapsible-situation-tip="true"
+          />
+        </div>
+        <div class="adddrop-form-schedule">
+          <slot name="schedule-preview" />
+        </div>
+        <div v-if="$slots['schedule-footer-hint']" class="adddrop-form-schedule-hint" role="note">
+          <slot name="schedule-footer-hint" />
+        </div>
       </div>
-      <!-- 二次申请拦截红字：合并估算说明；蓝底不再单独出估算 tip -->
+    </aside>
+
+    <!-- 增量 bz：左右宽度拖拽条；双击恢复默认 -->
+    <div
+      class="adddrop-sections__splitter"
+      role="separator"
+      aria-orientation="vertical"
+      :aria-valuenow="Math.round(leftWidthPercent)"
+      :aria-valuemin="SPLIT_LEFT_MIN_PERCENT"
+      :aria-valuemax="SPLIT_LEFT_MAX_PERCENT"
+      :aria-label="t('courseRegistration.student.splitPaneDragLabel')"
+      :title="t('courseRegistration.student.splitPaneDragHint')"
+      tabindex="0"
+      @pointerdown="onSplitterPointerDown"
+      @dblclick="resetSplitRatio"
+      @keydown="onSplitterKeydown"
+    />
+
+    <div class="adddrop-sections__right">
+      <div class="adddrop-sections__right-pin">
+        <CourseRegistrationCallout variant="rule">
+          <!-- 增量 bs：默认收起；标题+条数常显，条文可展开 -->
+          <button
+            type="button"
+            class="notes-toggle"
+            :aria-expanded="formNotesExpanded ? 'true' : 'false'"
+            @click="toggleFormNotesExpanded"
+          >
+            <span class="notes-toggle__main">
+              <span class="notes-title">{{ t(notesTitleKey) }}</span>
+              <span class="notes-collapsed-hint">
+                {{
+                  t('courseRegistration.student.formNotesCollapsedHint', { count: noteKeys.length })
+                }}
+              </span>
+            </span>
+            <span class="notes-toggle__action">
+              {{
+                formNotesExpanded
+                  ? t('courseRegistration.student.formNotesCollapse')
+                  : t('courseRegistration.student.formNotesExpand')
+              }}
+              <span
+                class="notes-chevron"
+                :class="{ 'is-expanded': formNotesExpanded }"
+                aria-hidden="true"
+                >▾</span
+              >
+            </span>
+          </button>
+          <ol v-show="formNotesExpanded" class="notes-list">
+            <li v-for="key in noteKeys" :key="key">{{ t(key) }}</li>
+          </ol>
+        </CourseRegistrationCallout>
+      </div>
+
+      <!-- 增量 cd：二次申请拦截标语钉在说明与「申请信息」之间，大红加粗 -->
       <p
         v-if="primaryTypePendingBlocked || secondApplicationBlockTip"
-        class="form-field-error adddrop-second-app-tip"
+        class="adddrop-second-app-tip"
+        role="alert"
       >
         <span class="adddrop-second-app-bang" aria-hidden="true">!</span>
-        <span>{{
+        <span class="adddrop-second-app-tip__text">{{
           secondApplicationBlockTip ||
           t('courseRegistration.student.secondApplicationBlocked')
         }}</span>
       </p>
-    </div>
 
-    <div
-      class="adddrop-sections__scroll"
-      :class="{ 'adddrop-sections__scroll--ops-disabled': formOpsDisabled }"
-    >
+      <div
+        class="adddrop-sections__scroll"
+        :class="{ 'adddrop-sections__scroll--ops-disabled': formOpsDisabled }"
+      >
     <div class="section-bar">{{ t('courseRegistration.student.sectionCommon') }}</div>
     <!-- 学年学期 + 三是否：宽屏四字段一行 -->
     <div class="form-grid form-grid--intent-row">
@@ -933,39 +1124,7 @@ function feeStreamLabel(stream) {
           :value="form.academicSession || '—'"
         />
       </div>
-      <div class="form-field">
-        <label>
-          {{ t('courseRegistration.student.needDropLabel') }}
-          <span class="required">*</span>
-        </label>
-        <div class="radio-row">
-          <label class="radio-option">
-            <input
-              type="radio"
-              name="needDrop"
-              value="yes"
-              :checked="form.needDrop === 'yes'"
-              :disabled="actionLocked || formOpsDisabled || !canLinkDrop"
-              @change="onField('needDrop', 'yes')"
-            />
-            {{ t('common.yes') }}
-          </label>
-          <label class="radio-option">
-            <input
-              type="radio"
-              name="needDrop"
-              value="no"
-              :checked="form.needDrop !== 'yes'"
-              :disabled="actionLocked || formOpsDisabled"
-              @change="onField('needDrop', 'no')"
-            />
-            {{ t('common.no') }}
-          </label>
-        </div>
-        <p v-if="!canLinkDrop" class="field-hint">
-          {{ t('courseRegistration.student.needDropNotAllowed') }}
-        </p>
-      </div>
+      <!-- 增量 bx：展示顺序 加课 → 重修 → 退课 -->
       <div class="form-field">
         <label>
           {{ t('courseRegistration.student.needAddLabel') }}
@@ -1025,6 +1184,39 @@ function feeStreamLabel(stream) {
             {{ t('common.no') }}
           </label>
         </div>
+      </div>
+      <div class="form-field">
+        <label>
+          {{ t('courseRegistration.student.needDropLabel') }}
+          <span class="required">*</span>
+        </label>
+        <div class="radio-row">
+          <label class="radio-option">
+            <input
+              type="radio"
+              name="needDrop"
+              value="yes"
+              :checked="form.needDrop === 'yes'"
+              :disabled="actionLocked || formOpsDisabled || !canLinkDrop"
+              @change="onField('needDrop', 'yes')"
+            />
+            {{ t('common.yes') }}
+          </label>
+          <label class="radio-option">
+            <input
+              type="radio"
+              name="needDrop"
+              value="no"
+              :checked="form.needDrop !== 'yes'"
+              :disabled="actionLocked || formOpsDisabled"
+              @change="onField('needDrop', 'no')"
+            />
+            {{ t('common.no') }}
+          </label>
+        </div>
+        <p v-if="!canLinkDrop" class="field-hint">
+          {{ t('courseRegistration.student.needDropNotAllowed') }}
+        </p>
       </div>
     </div>
 
@@ -1255,7 +1447,11 @@ function feeStreamLabel(stream) {
             </table>
           </div>
         </div>
-        <div class="form-field span-2 fields-row-4">
+        <!-- 增量 ca：普通生仅总学分；学期超出/毕业计费按条件显 -->
+        <div
+          class="form-field span-2 fields-row-4"
+          :class="`fields-row-cols-${addCreditsFieldCount}`"
+        >
           <div class="form-field">
             <label>{{ t('courseRegistration.student.fieldAddTotalCredits') }}</label>
             <input
@@ -1265,7 +1461,7 @@ function feeStreamLabel(stream) {
               :value="dash(addCourseCredits)"
             />
           </div>
-          <div class="form-field">
+          <div v-if="showAddTermExcessField" class="form-field">
             <label class="label-with-tip">
               <span>{{ t('courseRegistration.student.fieldTermExcessCredits') }}</span>
               <span
@@ -1282,8 +1478,16 @@ function feeStreamLabel(stream) {
               :value="dash(sectionTermExcessCredits)"
             />
           </div>
-          <div class="form-field">
-            <label>{{ t('courseRegistration.student.fieldGradExcessCredits') }}</label>
+          <div v-if="showAddGradFeeFields" class="form-field">
+            <label class="label-with-tip">
+              <span>{{ t('courseRegistration.student.fieldGradExcessCredits') }}</span>
+              <span
+                class="tip-icon"
+                :title="t('courseRegistration.student.fieldGradExcessCreditsTip')"
+                :aria-label="t('courseRegistration.student.fieldGradExcessCreditsTip')"
+                tabindex="0"
+              >?</span>
+            </label>
             <input
               type="text"
               class="form-control"
@@ -1291,7 +1495,7 @@ function feeStreamLabel(stream) {
               :value="dash(sectionGradExcessCredits)"
             />
           </div>
-          <div class="form-field">
+          <div v-if="showAddGradFeeFields" class="form-field">
             <label class="label-with-tip">
               <span>{{ t('courseRegistration.student.feeEstimateAddShort') }}</span>
               <span
@@ -1365,7 +1569,16 @@ function feeStreamLabel(stream) {
                 :disabled="formOpsDisabled"
                 @click="selectRetakeOriginalCourseTypeTab(tab.key)"
               >
-                {{ tab.label }}
+                <span class="retake-original-type-tab__label">{{ tab.label }}</span>
+                <!-- 增量 cb：选修 Tab 第三轮说明（仅 tip，demo 不禁操作） -->
+                <span
+                  v-if="tab.key === 'ge' || tab.key === 'me'"
+                  class="tip-icon"
+                  :title="t('courseRegistration.student.pickerElectiveTabRound3Tip')"
+                  :aria-label="t('courseRegistration.student.pickerElectiveTabRound3Tip')"
+                  tabindex="0"
+                  @click.stop
+                >?</span>
               </button>
             </div>
             <div class="lines-table-wrap retake-original-table-wrap">
@@ -1429,7 +1642,7 @@ function feeStreamLabel(stream) {
               </table>
             </div>
           </template>
-          <p class="field-hint">{{ t('courseRegistration.student.retakeOriginalListHint') }}</p>
+          <!-- 增量 cc：已去掉 retakeOriginalListHint 操作提示句（键保留弃用） -->
         </div>
         <!-- 公共区：本学期重修表 / 学分费用 / 费用明细，不随 Tab 切换 -->
         <div class="form-field span-2 retake-common-block">
@@ -1724,6 +1937,7 @@ function feeStreamLabel(stream) {
         </span>
       </label>
     </div>
+      </div>
     </div>
   </div>
 </template>
@@ -1738,6 +1952,120 @@ function feeStreamLabel(stream) {
   height: 100%;
 }
 
+/* 增量 bt：左右分栏 */
+.adddrop-sections--split {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.adddrop-sections__left {
+  /* 增量 bz/co：宽度由拖拽百分比控制；默认约 56% */
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-right: 4px;
+  box-sizing: border-box;
+}
+
+/* 增量 bz：左右拖拽分栏滑块 */
+.adddrop-sections__splitter {
+  flex: 0 0 8px;
+  width: 8px;
+  margin: 0 2px;
+  align-self: stretch;
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+  border: none;
+  padding: 0;
+  outline: none;
+}
+
+.adddrop-sections__splitter::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  transform: translateX(-50%);
+  background: #e5e7eb;
+  transition: background 0.12s ease, width 0.12s ease;
+}
+
+.adddrop-sections__splitter:hover::before,
+.adddrop-sections__splitter:focus-visible::before,
+.adddrop-sections--split.is-split-dragging .adddrop-sections__splitter::before {
+  width: 2px;
+  background: #60a5fa;
+}
+
+.adddrop-sections--split.is-split-dragging {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.adddrop-sections--split.is-split-dragging * {
+  user-select: none;
+}
+
+.adddrop-sections__left-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.adddrop-sections__right {
+  /* 增量 bz：右栏占剩余宽度 */
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-left: 4px;
+}
+
+.adddrop-sections__right-pin {
+  flex: 0 0 auto;
+  background: #fff;
+  z-index: 2;
+  padding-bottom: 4px;
+}
+
+/**
+ * 增量 bv：课表区最小高度 ≈ compact 行高下限 28px×14 小时 + 图例/日头余量，
+ * tip 展开挤占时优先左栏整体竖滚，默认收起时尽量一屏看全 08–22
+ */
+.adddrop-form-schedule {
+  flex: 1 1 auto;
+  min-height: 470px;
+  display: flex;
+  flex-direction: column;
+}
+
+.adddrop-form-schedule-hint {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/**
+ * @deprecated 增量 bt：全宽 pin 已拆为左右栏；保留类名以免旧样式引用报错
+ */
 .adddrop-sections__pin {
   flex: 0 0 auto;
   background: #fff;
@@ -1760,12 +2088,26 @@ function feeStreamLabel(stream) {
   opacity: 0.92;
 }
 
+/* 增量 cd：说明与申请信息之间的二次申请拦截标语 */
 .adddrop-second-app-tip {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
-  margin: 8px 0 0;
-  flex-shrink: 0;
+  gap: 8px;
+  flex: 0 0 auto;
+  margin: 10px 0 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.adddrop-second-app-tip__text {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .adddrop-second-app-bang {
@@ -1773,13 +2115,13 @@ function feeStreamLabel(stream) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   margin-top: 1px;
   border-radius: 50%;
   background: #fef3c7;
   color: #b45309;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1;
 }
@@ -1789,6 +2131,57 @@ function feeStreamLabel(stream) {
   font-size: 12px;
   line-height: 1.4;
   color: #b91c1c;
+}
+
+/* 增量 bs：说明区收放头 */
+.notes-toggle {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-toggle__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.notes-toggle__action {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #2563eb;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.notes-chevron {
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+
+.notes-chevron.is-expanded {
+  transform: rotate(180deg);
+}
+
+.notes-collapsed-hint {
+  font-size: 12px;
+  font-weight: 400;
+  color: #64748b;
+  line-height: 1.3;
 }
 
 /* 增量 x：标题与条文再贴紧（预览按钮已移出说明区） */
@@ -1801,7 +2194,7 @@ function feeStreamLabel(stream) {
 
 .notes-list {
   margin: 0;
-  margin-top: 0;
+  margin-top: 6px;
   padding-left: 18px;
   font-size: 12px;
   line-height: 1.3;
@@ -1813,7 +2206,16 @@ function feeStreamLabel(stream) {
 }
 
 .adddrop-form-credit-strip {
-  margin: 8px 0 4px;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.adddrop-sections__left :deep(.adddrop-term-credit-strip) {
+  width: 100%;
+}
+
+.adddrop-sections__left :deep(.schedule-preview-panel.is-embedded) {
+  min-height: 260px;
 }
 
 /* 仅本表单说明块收紧，不改全局 CourseRegistrationCallout 默认疏密 */
@@ -1922,6 +2324,20 @@ function feeStreamLabel(stream) {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px 16px;
+}
+
+/* 增量 ca：加课摘要随可见列数调整栅格 */
+.fields-row-4.fields-row-cols-1 {
+  grid-template-columns: minmax(0, 280px);
+}
+.fields-row-4.fields-row-cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.fields-row-4.fields-row-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.fields-row-4.fields-row-cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .form-field label {
@@ -2041,12 +2457,13 @@ textarea.form-control {
   width: 100%;
   table-layout: fixed;
   border-collapse: collapse;
-  font-size: 12px;
+  /* 增量 bu/bv：右栏缩字；bv 表头恢复单行不换行 */
+  font-size: 11px;
 }
 
 .lines-table th,
 .lines-table td {
-  padding: 5px 6px;
+  padding: 4px 5px;
   border-bottom: 1px solid #f3f4f6;
   text-align: left;
   vertical-align: middle;
@@ -2059,6 +2476,9 @@ textarea.form-control {
   background: #f9fafb;
   font-weight: 600;
   color: #374151;
+  /* 增量 bv：表头正常展示不换行（靠弹窗加宽读全） */
+  white-space: nowrap;
+  line-height: 1.25;
 }
 
 .lines-table .empty-cell {
@@ -2188,6 +2608,7 @@ textarea.form-control {
 .retake-original-type-tab {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   padding: 8px 16px;
   font-size: 13px;
   color: #6b7280;
@@ -2196,6 +2617,10 @@ textarea.form-control {
   margin-bottom: -1px;
   background: transparent;
   cursor: pointer;
+}
+
+.retake-original-type-tab__label {
+  line-height: 1.2;
 }
 
 .retake-original-type-tab:hover:not(:disabled) {
@@ -2214,7 +2639,8 @@ textarea.form-control {
 }
 
 .retake-original-table-wrap {
-  overflow-x: auto;
+  /* 增量 bu：勿横滑；靠缩字与表头换行 */
+  overflow-x: hidden;
 }
 
 .lines-table .op-cell {
