@@ -392,6 +392,7 @@ function columnClass(col) {
   if (col === 'needDrop') return 'col-compact col-need-drop'
   if (col === 'excessCredits') return 'col-compact col-excess'
   if (col === 'retakeCredits') return 'col-compact col-retake-credits'
+  /* 增量 cj：主表已不渲染 fee/bill/paymentRemaining；分支保留以免旧列配置回退时报错 */
   if (col === 'fee') return 'col-compact col-fee'
   if (col === 'bill') return 'col-compact col-bill'
   if (col === 'paymentRemindCount') return 'col-compact col-remind-count'
@@ -479,9 +480,18 @@ function handlePaymentRemindConfirm({ row }) {
   }, 3200)
 }
 
+/**
+ * 缴费延期确认：关掉延期弹窗；若账单明细仍开着则同步队列最新行（截止日/剩余时间跟手）
+ */
 function handleOrderRegenConfirm() {
+  const detailId = billDetailApp.value?.id
   regenApp.value = null
   nowTick.value = Date.now()
+  // 增量 ck：明细抽屉仍打开时用队列最新申请覆盖，便于隐藏已不逾期的延期钮
+  if (detailId) {
+    const latest = addDropApprovalQueue.value.find((r) => r.id === detailId)
+    if (latest) billDetailApp.value = latest
+  }
   pageToast.value = t('courseRegistration.approval.regenSuccess')
   window.setTimeout(() => {
     if (pageToast.value) pageToast.value = ''
@@ -802,14 +812,10 @@ function handlePaymentExportConfirm({ selectedFields }) {
                       >
                         {{ t('courseRegistration.approval.sendPaymentRemind') }}
                       </button>
-                      <button
-                        v-if="isHistoryTab && canRegeneratePaymentOrder(row, nowTick)"
-                        type="button"
-                        class="btn btn-outline btn-sm"
-                        @click="openOrderRegen(row)"
-                      >
-                        {{ t('courseRegistration.approval.regenOrder') }}
-                      </button>
+                      <!--
+                        @deprecated 增量 ck：缴费延期改到账单明细底栏关闭旁；
+                        列表不再渲染，保留注释以免误以为功能删除
+                      -->
                       <button
                         v-if="isHistoryTab && canAbortApprovedAddDropBill(row)"
                         type="button"
@@ -852,7 +858,11 @@ function handlePaymentExportConfirm({ selectedFields }) {
     <AddDropBillDetailDrawer
       :visible="!!billDetailApp"
       :application="billDetailApp"
+      :show-payment-extend="
+        !!billDetailApp && canRegeneratePaymentOrder(billDetailApp, nowTick)
+      "
       @close="billDetailApp = null"
+      @extend="openOrderRegen(billDetailApp)"
     />
 
     <MonitorRemindModal
@@ -959,10 +969,12 @@ function handlePaymentExportConfirm({ selectedFields }) {
   text-align: center;
 }
 
+/* @deprecated 增量 cj：主表已隐藏预估费用列，样式保留以免旧引用报错 */
 .col-fee {
   min-width: 5.5em;
 }
 
+/* @deprecated 增量 cj：主表已隐藏账单列，样式保留以免旧引用报错 */
 .col-bill {
   min-width: 3.5em;
 }
@@ -972,7 +984,7 @@ function handlePaymentExportConfirm({ selectedFields }) {
   text-align: center;
 }
 
-/* 缴费剩余时间：单行不换行 */
+/* @deprecated 增量 cj：主表已隐藏缴费剩余时间列；单行不换行约定仍保留 */
 .col-remaining {
   min-width: 11em;
   max-width: none;

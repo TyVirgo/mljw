@@ -49,6 +49,8 @@ const ROW_H_MIN = 40
 /** 申请表内嵌紧凑：行高下限更低，尽量塞进一屏 */
 const ROW_H_MIN_COMPACT = 28
 const ROW_H_MAX = 72
+/** 增量 ch：compact+stretch 上限压低，避免左栏过高时行高撑到 72 显得疏朗 */
+const ROW_H_MAX_COMPACT = 40
 const HOUR_COUNT = hours.length
 const BODY_H = HOUR_COUNT * ROW_H
 
@@ -58,6 +60,12 @@ const rowH = ref(ROW_H)
 /** 当前 stretch 行高下限（compact 更低） */
 const stretchRowMin = computed(() => (props.compact ? ROW_H_MIN_COMPACT : ROW_H_MIN))
 
+/** 当前 stretch 行高上限（compact 更紧） */
+const stretchRowMax = computed(() => (props.compact ? ROW_H_MAX_COMPACT : ROW_H_MAX))
+
+/**
+ * 按容器高度计算 stretch 行高
+ */
 function measureRowHeight() {
   if (!props.stretch || !bodyRef.value) {
     rowH.value = ROW_H
@@ -66,7 +74,7 @@ function measureRowHeight() {
   const h = bodyRef.value.clientHeight
   if (h > 0) {
     rowH.value = Math.min(
-      ROW_H_MAX,
+      stretchRowMax.value,
       Math.max(stretchRowMin.value, Math.floor(h / HOUR_COUNT)),
     )
   }

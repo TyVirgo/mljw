@@ -569,3 +569,13 @@
 
 - [x] 99.1 更新 proposal/design/spec
 - [x] 99.2 弹窗加宽；矩阵 min-width 与胶囊防盖字
+
+## 100. 课表底 tip 合并单条（增量 cr）
+
+- [x] 100.1 更新 proposal/design/spec
+- [x] 100.2 `buildSchedulePreviewFooterCombinedTip`；申请左栏/抽屉单 tip
+
+## 101. 同一 tip 框内序号分条（增量 cs）
+
+- [x] 101.1 更新 proposal/design/spec
+- [x] 101.2 `listSchedulePreviewFooterTipItems`；有两条则 1./2.，仅免责无序号

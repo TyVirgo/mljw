@@ -1,7 +1,8 @@
 <script setup>
+import { computed } from 'vue'
 import WeekScheduleGrid from './WeekScheduleGrid.vue'
 
-defineProps({
+const props = defineProps({
   title: { type: String, default: '' },
   schedule: { type: Array, default: () => [] },
   hint: { type: String, default: '' },
@@ -20,13 +21,27 @@ defineProps({
   showLegend: { type: Boolean, default: true },
   /** register | myResult | addDropPreview */
   legendMode: { type: String, default: 'register' },
+  /**
+   * 增量 cr：是否按容器拉伸；未传时跟随 embedded。
+   * 审批左栏传 false：自然高度、无课表体内竖滑。
+   */
+  stretch: { type: Boolean, default: undefined },
 })
+
+/** 实际传给 WeekScheduleGrid 的 stretch：显式优先，否则 embedded */
+const stretchEffective = computed(() =>
+  props.stretch === undefined ? props.embedded : props.stretch,
+)
 </script>
 
 <template>
   <div
     class="schedule-preview-panel"
-    :class="{ 'is-embedded': embedded, 'is-compact': compact }"
+    :class="{
+      'is-embedded': embedded,
+      'is-compact': compact,
+      'is-natural-height': embedded && stretchEffective === false,
+    }"
   >
     <div v-if="title || (hint && hintPlacement === 'default')" class="schedule-preview-head">
       <h4 v-if="title" class="schedule-preview-title">{{ title }}</h4>
@@ -38,7 +53,7 @@ defineProps({
       :show-legend="showLegend"
       :legend-mode="legendMode"
       :banner-hint="hintPlacement === 'banner' ? hint : ''"
-      :stretch="embedded"
+      :stretch="stretchEffective"
       :compact="compact"
     />
   </div>
@@ -62,6 +77,13 @@ defineProps({
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+/* 增量 cr：自然高度内嵌，不占满剩余空间、不触发体内竖滑 */
+.schedule-preview-panel.is-embedded.is-natural-height {
+  flex: 0 0 auto;
+  min-height: 0;
+  height: auto;
 }
 
 .schedule-preview-head {

@@ -24,7 +24,7 @@
 8. 课程表勾选后加序号列；收窄 `min-width` + 折行，避免横滑
 9. 行决策 / 行意见 map 与学分条投影共用 `addDropApprovalLineKey(item, idx)`（`{action}::{courseId}::{sectionId}`），避免退/加同课同组撞 key 且保证 strip 能读到弹框决策
 10. 历史/终态详情操作列：有非空 `lineComment` 才出「意见详情」；否则展示「—」
-11. 审批列表（待审/历史）费用区列序：`excessCredits`（加课毕业超出计费）→ `retakeCredits`（重修全额计费学分）→ `fee` → `bill`…
+11. 审批列表（待审/历史）学分区列序：`excessCredits`（加课毕业超出计费）→ `retakeCredits`（重修全额计费学分）；增量 cj 起主表不再展示 `fee`/`bill`/`paymentRemaining`（历史仍可有 `paymentRemindCount`）。
 12. **学分流水线：** 详情/列表回显统一走 `buildApprovalDecisionTermCreditStrip`（基线 ⊕ 计入行）。待审无决策=全量计入；审批中随行决策变；审结后仅 `approved` 计入。`ensureApplicationDetailCredits` 不得再用「全量 items」覆盖审结投影。
 13. **审批写回：** `approve`/`reject` 持久化决策后的 `termCreditStrip`；通过/部分通过时用 `approvedItems` 重建 `feeEstimate` 与 `billAmount`/`excessCredits`/`retakeCredits`。
 14. **部分通过账单：** 缴费名单与课程缴费仅含通过且应付的加/重修；不通过/驳回课不进 `feeEstimate.items` 与账单。
@@ -74,3 +74,20 @@
 57. **默认左栏加宽（增量 ca）：** 对齐 student co（学分条 min-width 共用；分栏仅学生申请表）
 58. **胶囊自适应字号（增量 cb）：** 对齐 student cp
 59. **整窗加宽防重叠（增量 cc）：** 对齐 student cq（学分条防盖字共用；整窗加宽在学生申请弹窗）
+60. **审批弹窗左右分栏（增量 cd）：** 单条审批（有行表）`AddDropApprovalModal` 对齐学生申请：左栏学分条+内嵌 `StudentSchedulePreviewPanel`（投影与原课程预览同源、随 `lineDecisionsMap`）；右栏批量+课程表+附件+意见。中间课程信息列仅：课号、课名、学分、分组、修读方式（加/退课=正常；重修按 `resolveRetakeStudyModeKey`）。保留勾选/序号/申请类型与名额/操作/评价意见。底栏「课程预览」抽屉下线（函数标弃用，预览改左栏）。整窗可再加宽以容纳分栏。
+61. **蓝 tip 收起 + 防横滑（增量 ce）：** 审批左栏 `AddDropTermCreditStrip` 传 `collapsibleSituationTip`（默认收起）。默认左栏比例对齐学生（约 56%）；左栏学分矩阵与右栏审批表取消硬 `min-width` 撑破分栏，`overflow-x: hidden`，列宽自适应，避免左右横向滚动条。
+62. **弹窗加宽 + demo 无冲突（增量 cf）：** `AddDropApprovalModal` `--wide` 对齐学生 `min(1920px, calc(100vw - 16px))`。`enrichAddDropScheduleItem`：行已有 `time`（或显式 meetings）时 MUST 只用单段/显式 meetings，MUST NOT 用样本池多段 meetings 覆盖；样本缺省亦收敛为主时段单段，避免预览与基线课表冲突。
+63. **demo 避 XMUM 基线 + 操作三行（增量 cg）：** 审批预览基线实为当前登录演示生课表（HUM/BUS/COMP/SE/CST/CYS/MPU/MATH/PHYS 等）。`addDropApprovalQueue` 中所有 Add/Retake 的 `time`/`meetings` MUST 避开该基线已占格（如勿 Mon14–16、Wed14–16、Tue10–12、Thu09–12）。操作列 `.line-op-radios` 改为 `flex-direction: column` 三小行。
+64. **审批课表紧凑对齐申请（增量 ch）：** 左栏 `StudentSchedulePreviewPanel` 补标题「课程预览」。`WeekScheduleGrid` compact+stretch 时行高上限压至约 40（勿再用 72 撑疏）。审批课表容器/`tip` 对齐学生 `adddrop-form-schedule` 与申请 footer tip 样式。
+65. **右表课程信息列间距（增量 ci）：** `.lines-table--split` 下课名宽约 10%、分组约 10–11%，修读方式保持可读 `em` 宽；单元格 `padding` 左右约 8–10px。仅调课程信息五列观感；红框列（勾选/序号/申请类型；名额/操作/评价意见）MUST NOT 改宽或改交互。
+66. **审批列表隐藏费用列（增量 cj）：** `getAddDropApprovalListColumns` 费用块：待审仅 `excessCredits`→`retakeCredits`；历史为 `excessCredits`→`retakeCredits`→`paymentRemindCount`（不再含 `fee`/`bill`/`paymentRemaining`）。数据字段与筛区/操作入口保留；仅主表不渲染上述列。
+67. **缴费延期入口迁入账单明细（增量 ck）：** 历史列表操作列去掉「缴费延期」。`AddDropBillDetailDrawer` 底栏在「关闭」左侧按需展示「缴费延期」（父页传入 `showPaymentExtend`，同源 `canRegeneratePaymentOrder`）；点击仍打开既有 `AddDropOrderRegenModal`。
+68. **审批分栏重排（增量 cl，方案 A）：** 左栏：上 `StudentSchedulePreviewPanel` + tip，下只读六列表（序号/课号/课名/学分/分组/修读方式）。右栏：顶 `AddDropTermCreditStrip`，下批量钮 + 图示2全列审批表 + 附件等。右表恢复课程类型、起止周、上课时间地点、任课教师；修读方式仅左表。行勾选/决策/评价意见仅右表。
+69. **分栏去横滑（增量 cm）：** 默认左栏约 48%；去掉右表 `min-width:1100px`；左右表 `width:100%` + `table-layout:fixed`，wrap `overflow-x:hidden`。课名/时间地点/教师等可 ellipsis；操作与评价意见列保留固定宽且默认可见。
+70. **左表层叠修复 + 右栏加宽（增量 cn）：** `.lines-table.lines-table--left-info` / `.lines-table-wrap.lines-table-wrap--left-info` 写在通用规则之后并提高选择器权重，强制 `min-width:0`、`overflow-x:hidden`。默认左栏约 41%。
+71. **右表列宽重分配（增量 co）：** `.lines-table--full` 各列显式百分比（约满 100%），课名/时间/教师吃弹性宽；操作与评价意见固定偏紧，避免 fixed 表剩余宽堆在名额前把末列顶到贴边。
+72. **名额列防遮挡（增量 cp）：** `.lines-table--full .col-seats` 加宽至约 9%；操作列 `overflow:hidden`，避免 radio 画进名额格。课名/时间略让宽。
+73. **账单明细底栏主次互换（增量 cq）：** `AddDropBillDetailDrawer` 底栏「缴费延期」用 `btn-primary`，「关闭」用 `btn-outline`。
+74. **合并 tip + 课表自然高度（增量 cr）：** 左栏 tip 用 `buildSchedulePreviewFooterCombinedTip(application.studentId)` 单条（对齐 student cr）。`StudentSchedulePreviewPanel` 传 `stretch=false`；`.approval-split__schedule` / 内嵌 panel 改为 `flex: 0 0 auto`，课表完整自然高度、无 `.week-grid-body` 内部竖滑；课程信息表在 tip 下随高度下移；仅左栏 `approval-split__left-scroll` 竖滚。
+75. **tip 框内序号分条（增量 cs）：** 左栏改用 `listSchedulePreviewFooterTipItems(application.studentId)`；有两条渲染 `1.`/`2.`，仅免责无序号（对齐 student cs）。
+76. **右栏图示1上钉（增量 ct）：** `approval-credit-strip` 移出 `approval-split__right-scroll`，加 `--pin`（对齐重提 `resubmit-credit-strip--pin`）；scroll 内仅批量钮+课程表+附件/意见。恢复分栏后丢失的「上钉下滚」，不用 body sticky。

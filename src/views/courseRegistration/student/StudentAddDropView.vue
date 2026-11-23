@@ -156,6 +156,8 @@ import { isFreshmanStudent } from '../../../data/courseRegistration/studentAudie
 import {
   listMyResultCourses,
   listUntimedMyResultCourses,
+  buildSchedulePreviewFooterCombinedTip,
+  listSchedulePreviewFooterTipItems,
   buildMyResultSchedule,
   buildAddDropApplicationSchedulePreview,
 } from '../../../data/courseRegistration/studentMyResultCourses.js'
@@ -743,6 +745,7 @@ const applicationSchedulePreviewSlots = computed(() => {
 })
 
 /**
+ * @deprecated 增量 cr：改为 applicationScheduleFooterCombinedTipText 单条合并 tip；保留以免旧引用
  * 增量 cc：申请课表底无排课/实习 tip（对齐「我的课程」）
  * @returns {string} 有无排课课时返回文案，否则空串
  */
@@ -765,6 +768,23 @@ const applicationUntimedScheduleTipText = computed(() => {
     courses: labels.join(isZh.value ? '、' : ', '),
   })
 })
+
+/**
+ * @deprecated 增量 cs：改为 applicationScheduleFooterTipItems 框内序号分条；保留以免旧引用
+ * 增量 cr：课表底栏合并 tip（无排课说明若有 + 免责），单条「提示」展示
+ * @returns {string}
+ */
+const applicationScheduleFooterCombinedTipText = computed(() =>
+  buildSchedulePreviewFooterCombinedTip(studentFields.value?.studentId, t, isZh.value),
+)
+
+/**
+ * 增量 cs：课表底栏 tip 条目（有无排课则两条，否则仅免责）
+ * @returns {string[]}
+ */
+const applicationScheduleFooterTipItems = computed(() =>
+  listSchedulePreviewFooterTipItems(studentFields.value?.studentId, t, isZh.value),
+)
 
 const scheduleToolbarLabel = computed(() => t('courseRegistration.student.scheduleToolbarButton'))
 // 增量 aw：我的课表抽屉不再传 subtitle（原 schedulePreviewHint / schedulePreviewAddDropHint 已弃用）
@@ -3412,29 +3432,24 @@ function handleSubmit() {
               />
             </template>
             <template #schedule-footer-hint>
-              <!-- 增量 cc：有无排课/实习时先展示同款 tip，再免责声明 -->
-              <div class="application-schedule-preview-footer-stack">
-                <p
-                  v-if="applicationUntimedScheduleTipText"
-                  class="application-schedule-preview-footer__tip"
-                  role="note"
-                >
-                  <span class="application-schedule-preview-footer__badge">{{
-                    t('courseRegistration.student.scheduleUntimedTipBadge')
-                  }}</span>
-                  <span class="application-schedule-preview-footer__text">{{
-                    applicationUntimedScheduleTipText
-                  }}</span>
-                </p>
-                <p class="application-schedule-preview-footer__tip" role="note">
-                  <span class="application-schedule-preview-footer__badge">{{
-                    t('courseRegistration.student.scheduleUntimedTipBadge')
-                  }}</span>
-                  <span class="application-schedule-preview-footer__text">{{
-                    t('courseRegistration.student.applicationSchedulePreviewFooterHint')
-                  }}</span>
-                </p>
-              </div>
+              <!-- 增量 cs：同一「提示」框；有两条则 1./2.，仅免责不加序号 -->
+              <p class="application-schedule-preview-footer__tip" role="note">
+                <span class="application-schedule-preview-footer__badge">{{
+                  t('courseRegistration.student.scheduleUntimedTipBadge')
+                }}</span>
+                <span class="application-schedule-preview-footer__text">
+                  <template v-if="applicationScheduleFooterTipItems.length > 1">
+                    <span
+                      v-for="(line, index) in applicationScheduleFooterTipItems"
+                      :key="'app-tip-' + index"
+                      class="application-schedule-preview-footer__line"
+                    >
+                      {{ index + 1 }}. {{ line }}
+                    </span>
+                  </template>
+                  <template v-else>{{ applicationScheduleFooterTipItems[0] || '' }}</template>
+                </span>
+              </p>
             </template>
           </AddDropApplicationFormSections>
 
@@ -3560,30 +3575,25 @@ function handleSubmit() {
         :schedule="applicationSchedulePreviewSlots"
       />
       <template #footer>
-        <!-- 增量 ai/cc：左 tip 栈（无排课+免责），右关闭 -->
+        <!-- 增量 cs：抽屉底栏同源序号分条 -->
         <div class="application-schedule-preview-footer">
-          <div class="application-schedule-preview-footer-stack">
-            <p
-              v-if="applicationUntimedScheduleTipText"
-              class="application-schedule-preview-footer__tip"
-              role="note"
-            >
-              <span class="application-schedule-preview-footer__badge">{{
-                t('courseRegistration.student.scheduleUntimedTipBadge')
-              }}</span>
-              <span class="application-schedule-preview-footer__text">{{
-                applicationUntimedScheduleTipText
-              }}</span>
-            </p>
-            <p class="application-schedule-preview-footer__tip" role="note">
-              <span class="application-schedule-preview-footer__badge">{{
-                t('courseRegistration.student.scheduleUntimedTipBadge')
-              }}</span>
-              <span class="application-schedule-preview-footer__text">{{
-                t('courseRegistration.student.applicationSchedulePreviewFooterHint')
-              }}</span>
-            </p>
-          </div>
+          <p class="application-schedule-preview-footer__tip" role="note">
+            <span class="application-schedule-preview-footer__badge">{{
+              t('courseRegistration.student.scheduleUntimedTipBadge')
+            }}</span>
+            <span class="application-schedule-preview-footer__text">
+              <template v-if="applicationScheduleFooterTipItems.length > 1">
+                <span
+                  v-for="(line, index) in applicationScheduleFooterTipItems"
+                  :key="'drawer-tip-' + index"
+                  class="application-schedule-preview-footer__line"
+                >
+                  {{ index + 1 }}. {{ line }}
+                </span>
+              </template>
+              <template v-else>{{ applicationScheduleFooterTipItems[0] || '' }}</template>
+            </span>
+          </p>
           <button
             type="button"
             class="btn btn-primary"
@@ -3686,6 +3696,14 @@ function handleSubmit() {
   flex: 1;
   min-width: 0;
   font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* 增量 cs：同一 tip 框内序号分条 */
+.application-schedule-preview-footer__line {
+  display: block;
 }
 
 .cr-adddrop-callout-row {
@@ -3973,6 +3991,13 @@ function handleSubmit() {
 .cr-adddrop-modal :deep(.adddrop-form-schedule-hint .application-schedule-preview-footer__text) {
   flex: 1 1 auto;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cr-adddrop-modal :deep(.adddrop-form-schedule-hint .application-schedule-preview-footer__line) {
+  display: block;
 }
 
 .cr-adddrop-form-grid {

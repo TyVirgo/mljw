@@ -254,6 +254,61 @@ export function hasScheduleTime(item) {
 export function listUntimedMyResultCourses(studentId) {
   return listMyResultCoursesByType('all', studentId).filter((item) => !hasScheduleTime(item))
 }
+/**
+ * 格式化无排课/实习 tip 正文（无此类课返回空串）
+ * @param {string} [studentId] 学号
+ * @param {(key: string, params?: object) => string} t i18n
+ * @param {boolean} isZh 是否中文
+ * @returns {string}
+ */
+export function formatUntimedCoursesTipText(studentId, t, isZh) {
+  const rows = listUntimedMyResultCourses(studentId)
+  if (!rows.length) return ''
+  const labels = rows
+    .map((row) => {
+      const code = String(row.courseCode || row.code || '').trim()
+      const name = isZh
+        ? row.courseName || row.courseNameEn || ''
+        : row.courseNameEn || row.courseName || ''
+      if (code && name) return `${code} ${name}`
+      return code || name
+    })
+    .filter(Boolean)
+  if (!labels.length) return ''
+  return t('courseRegistration.student.scheduleUntimedCoursesTip', {
+    courses: labels.join(isZh ? '、' : ', '),
+  })
+}
+
+/**
+ * 课表预览底栏 tip 条目：有无排课则 [无排课, 免责]，否则 [免责]
+ * 增量 cs：供同一「提示」框内序号分条渲染
+ * @param {string} [studentId] 学号
+ * @param {(key: string, params?: object) => string} t i18n
+ * @param {boolean} isZh 是否中文
+ * @returns {string[]}
+ */
+export function listSchedulePreviewFooterTipItems(studentId, t, isZh) {
+  const untimed = formatUntimedCoursesTipText(studentId, t, isZh)
+  const disclaimer = t('courseRegistration.student.applicationSchedulePreviewFooterHint')
+  if (untimed) return [untimed, disclaimer]
+  return [disclaimer]
+}
+
+/**
+ * @deprecated 增量 cs：改用 listSchedulePreviewFooterTipItems 做框内序号分条；保留以免旧引用
+ * 课表预览底栏合并 tip：无排课说明（若有）+ 免责声明，供单条「提示」展示
+ * @param {string} [studentId] 学号
+ * @param {(key: string, params?: object) => string} t i18n
+ * @param {boolean} isZh 是否中文
+ * @returns {string}
+ */
+export function buildSchedulePreviewFooterCombinedTip(studentId, t, isZh) {
+  const items = listSchedulePreviewFooterTipItems(studentId, t, isZh)
+  if (items.length <= 1) return items[0] || ''
+  return items.map((text, index) => `${index + 1}. ${text}`).join(isZh ? '' : ' ')
+}
+
 
 /**
  * 课表用：有时段才进预览；必修走 required 槽，其余走 confirmed（兼容旧调用）

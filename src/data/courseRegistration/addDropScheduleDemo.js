@@ -59,34 +59,26 @@ export const ADD_DROP_SCHEDULE_SAMPLES = [
   {
     lecturer: 'Dr. Sarah',
     weekRange: '1-5',
+    // 增量 cf：多样本多段易撞基线；展示样本收敛单段
     time: 'Mon 14:00–16:00',
     room: 'A3-509',
-    meetings: [
-      { time: 'Mon 14:00–16:00', room: 'A3-509', weekRange: '1-5' },
-      { time: 'Tue 10:00–12:00', room: 'A4-105', weekRange: '1-5' },
-      { time: 'Thu 15:00–17:00', room: 'A3-602', weekRange: '1-5' },
-    ],
+    meetings: [{ time: 'Mon 14:00–16:00', room: 'A3-509', weekRange: '1-5' }],
   },
   {
     lecturer: 'Dr. Brown',
     weekRange: '1-5',
+    // 增量 cf：原 Wed09–11/Thu09–11 易撞 MATH101 等基线课；收敛为单段展示样本
     time: 'Tue 14:00–16:00',
     room: 'A1-G01',
-    meetings: [
-      { time: 'Tue 14:00–16:00', room: 'A1-G01', weekRange: '1-5' },
-      { time: 'Wed 09:00–11:00', room: 'A4-G01', weekRange: '1-5' },
-      { time: 'Thu 09:00–11:00', room: 'A3-602', weekRange: '1-5' },
-    ],
+    meetings: [{ time: 'Tue 14:00–16:00', room: 'A1-G01', weekRange: '1-5' }],
   },
   {
     lecturer: 'Ms. Chan',
     weekRange: '1-14',
+    // 增量 cf：去掉 Mon10 附加段，避免撞基线
     time: 'Fri 09:00–12:00',
     room: 'A2-2-105',
-    meetings: [
-      { time: 'Fri 09:00–12:00', room: 'A2-2-105', weekRange: '1-14' },
-      { time: 'Mon 10:00–12:00', room: 'A2-1-101', weekRange: '1-7' },
-    ],
+    meetings: [{ time: 'Fri 09:00–12:00', room: 'A2-2-105', weekRange: '1-14' }],
   },
   {
     lecturer: 'Dr. Ng',
@@ -97,12 +89,10 @@ export const ADD_DROP_SCHEDULE_SAMPLES = [
   {
     lecturer: 'Ms. Tay',
     weekRange: '1-18',
+    // 增量 cf：去掉 Wed14 附加段，避免撞基线/他课
     time: 'Fri 16:00–18:00',
     room: 'A2-3-102',
-    meetings: [
-      { time: 'Fri 16:00–18:00', room: 'A2-3-102', weekRange: '1-18' },
-      { time: 'Wed 14:00–16:00', room: 'A2-3-201', weekRange: '8-18' },
-    ],
+    meetings: [{ time: 'Fri 16:00–18:00', room: 'A2-3-102', weekRange: '1-18' }],
   },
 ]
 
@@ -115,6 +105,34 @@ export function sampleScheduleAt(index) {
   }
 }
 
+/**
+ * 解析 enrich 用的 meetings：避免样本多段串入已有 time 导致课表冲突
+ * @param {object} item 申请行
+ * @param {{ time: string, room: string, weekRange: string, sample: object }} ctx
+ * @returns {object[]}
+ */
+function resolveEnrichMeetings(item, ctx) {
+  const { time, room, weekRange, sample } = ctx
+  // 行上已显式给 meetings：尊重原数据
+  if (Array.isArray(item?.meetings) && item.meetings.length) {
+    return item.meetings
+  }
+  const hasExplicitTime = Boolean(String(item?.time || item?.classTime || '').trim())
+  // 增量 cf：有手写 time 只用单段，禁止样本池多段覆盖（如 Dr.Brown Wed09 撞 MATH101）
+  if (hasExplicitTime) {
+    return getSectionMeetings({ time, room, weekRange })
+  }
+  // 无手写 time：样本亦收敛为主时段单段，降低与基线课表冲突概率
+  const sampleTime = sample?.time || time
+  const sampleRoom = sample?.room || room
+  const sampleWeek = sample?.weekRange || weekRange
+  return getSectionMeetings({
+    time: sampleTime,
+    room: sampleRoom,
+    weekRange: sampleWeek,
+  })
+}
+
 /** 补齐单条 item 的排课字段；缺省时从样本池/课库元数据取，不留空 */
 export function enrichAddDropScheduleItem(item, index = 0) {
   if (!item) return item
@@ -123,11 +141,7 @@ export function enrichAddDropScheduleItem(item, index = 0) {
   const time = item.time || sample.time
   const weekRange = item.weekRange || sample.weekRange
   const room = item.room || item.venue || sample.room
-  const meetings =
-    Array.isArray(item.meetings) && item.meetings.length
-      ? item.meetings
-      : sample.meetings ||
-        getSectionMeetings({ time, room, weekRange })
+  const meetings = resolveEnrichMeetings(item, { time, room, weekRange, sample })
   const courseName =
     item.courseName ||
     item.name ||

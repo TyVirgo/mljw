@@ -16,9 +16,11 @@ import {
 const props = defineProps({
   visible: Boolean,
   application: { type: Object, default: null },
+  /** 增量 ck：是否展示底栏「缴费延期」（逾期待缴由父页判定） */
+  showPaymentExtend: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['close'])
+const emit = defineEmits(['close', 'extend'])
 
 const { t } = useAppI18n()
 
@@ -190,7 +192,19 @@ function handleOverlayClick(event) {
         </div>
 
         <div class="bill-footer">
-          <button type="button" class="btn btn-primary" @click="emit('close')">
+          <!--
+            增量 ck：缴费延期在关闭左侧；仅逾期待缴由父页打开
+            增量 cq：延期主色实心、关闭描边次要
+          -->
+          <button
+            v-if="showPaymentExtend"
+            type="button"
+            class="btn btn-primary"
+            @click="emit('extend')"
+          >
+            {{ t('courseRegistration.approval.regenOrder') }}
+          </button>
+          <button type="button" class="btn btn-outline" @click="emit('close')">
             {{ t('common.close') }}
           </button>
         </div>
@@ -330,6 +344,8 @@ function handleOverlayClick(event) {
   border-top: 1px solid #e5e7eb;
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
 }
 
 .btn {
@@ -344,6 +360,13 @@ function handleOverlayClick(event) {
 .btn-primary {
   background: #2563eb;
   color: #fff;
+  border-color: #2563eb;
+}
+
+/* 增量 ck：与列表原 outline 缴费延期观感一致 */
+.btn-outline {
+  background: #fff;
+  color: #2563eb;
   border-color: #2563eb;
 }
 </style>

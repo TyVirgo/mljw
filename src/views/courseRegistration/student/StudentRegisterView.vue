@@ -1373,30 +1373,8 @@ function confirmRegisterSubmit() {
             <div>
               <dt>{{ t('courseRegistration.student.typeEntry.creditRequirements') }}</dt>
               <dd>
+                <!-- 增量：学期学分行在上、毕业学分行在下（grid 按 DOM 顺序分行） -->
                 <div class="cr-type-entry-credit-block">
-                  <span
-                    class="cr-credit-capsule cr-credit-matrix-total"
-                    :class="card.graduationCreditBar.tone || creditCapsuleTone(card.graduationCreditBar)"
-                  >
-                    {{ t(card.graduationCreditBar.labelKey) }}
-                    {{ card.graduationCreditBar.current }}/{{ card.graduationCreditBar.max }}
-                  </span>
-                  <span class="cr-list-context-sep" aria-hidden="true">{{
-                    card.graduationCategoryBars?.length ? '|' : ''
-                  }}</span>
-                  <span
-                    v-for="bar in card.graduationCategoryBars || []"
-                    :key="`grad-${bar.key}`"
-                    class="cr-credit-capsule"
-                    :class="bar.tone || creditCapsuleTone(bar)"
-                  >
-                    {{ t(CATEGORY_SHORT_KEYS[bar.key] || bar.labelKey) }}{{
-                      bar.statLabel
-                        ? t('courseRegistration.student.geDemand.selectedRequired')
-                        : ''
-                    }}
-                    {{ bar.current }}/{{ bar.max }}
-                  </span>
                   <span
                     class="cr-credit-capsule cr-credit-matrix-total"
                     :class="card.creditBar.tone || creditCapsuleTone(card.creditBar)"
@@ -1428,6 +1406,29 @@ function confirmRegisterSubmit() {
                       }}
                       {{ bar.hideMax ? bar.current : `${bar.current}/${bar.max}` }}
                     </template>
+                  </span>
+                  <span
+                    class="cr-credit-capsule cr-credit-matrix-total"
+                    :class="card.graduationCreditBar.tone || creditCapsuleTone(card.graduationCreditBar)"
+                  >
+                    {{ t(card.graduationCreditBar.labelKey) }}
+                    {{ card.graduationCreditBar.current }}/{{ card.graduationCreditBar.max }}
+                  </span>
+                  <span class="cr-list-context-sep" aria-hidden="true">{{
+                    card.graduationCategoryBars?.length ? '|' : ''
+                  }}</span>
+                  <span
+                    v-for="bar in card.graduationCategoryBars || []"
+                    :key="`grad-${bar.key}`"
+                    class="cr-credit-capsule"
+                    :class="bar.tone || creditCapsuleTone(bar)"
+                  >
+                    {{ t(CATEGORY_SHORT_KEYS[bar.key] || bar.labelKey) }}{{
+                      bar.statLabel
+                        ? t('courseRegistration.student.geDemand.selectedRequired')
+                        : ''
+                    }}
+                    {{ bar.current }}/{{ bar.max }}
                   </span>
                 </div>
               </dd>

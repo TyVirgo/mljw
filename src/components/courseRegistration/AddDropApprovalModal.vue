@@ -36,13 +36,20 @@ import { formatUnifiedCourseCategoryFromLine } from '../../data/courseRegistrati
 import {
   buildAddDropApplicationSchedulePreview,
   listMyResultCourses,
+  buildSchedulePreviewFooterCombinedTip,
+  listSchedulePreviewFooterTipItems,
 } from '../../data/courseRegistration/studentMyResultCourses.js'
 import { getCurrentStudent } from '../../data/mockCurrentStudent.js'
 import { formatSchedulePersonLine } from '../../utils/formatSchedulePersonLine.js'
 import AddDropTermCreditStrip from './AddDropTermCreditStrip.vue'
 import AttachmentPreviewTrigger from '../common/AttachmentPreviewTrigger.vue'
+/** @deprecated 增量 cd：底栏课程预览抽屉下线，保留 import 避免旧引用断裂 */
 import ApplicationDetailDrawer from '../common/ApplicationDetailDrawer.vue'
 import StudentSchedulePreviewPanel from './StudentSchedulePreviewPanel.vue'
+import {
+  resolveRetakeStudyModeKey,
+  studyModeLabel,
+} from '../../data/courseRegistration/studyMode.js'
 
 const props = defineProps({
   visible: Boolean,
@@ -155,8 +162,100 @@ function formatAttachSize(bytes) {
   return `${(n / (1024 * 1024)).toFixed(2)} MB`
 }
 
-/** 增量 bg：课程预览抽屉 */
+/**
+ * @deprecated 增量 cd：底栏课程预览抽屉已下线，课表改左栏内嵌；保留变量避免旧逻辑报错
+ */
 const schedulePreviewVisible = ref(false)
+
+/** 增量 cn：默认左约 41%，右栏更宽以摊开图示2全列 */
+const SPLIT_LEFT_DEFAULT_PERCENT = 41
+const SPLIT_LEFT_MIN_PERCENT = 34
+const SPLIT_LEFT_MAX_PERCENT = 52
+const splitRootRef = ref(null)
+const leftWidthPercent = ref(SPLIT_LEFT_DEFAULT_PERCENT)
+const isSplitDragging = ref(false)
+/** 拖拽过程中挂在 window 上的监听 */
+let splitPointerMoveHandler = null
+let splitPointerUpHandler = null
+
+/**
+ * 将左栏百分比限制在允许范围内
+ * @param {number} percent 原始百分比
+ * @returns {number}
+ */
+function clampSplitLeftPercent(percent) {
+  const n = Number(percent)
+  if (!Number.isFinite(n)) return SPLIT_LEFT_DEFAULT_PERCENT
+  return Math.min(SPLIT_LEFT_MAX_PERCENT, Math.max(SPLIT_LEFT_MIN_PERCENT, n))
+}
+
+/** 仅移除 window 上的分栏拖拽监听 */
+function clearSplitDragListeners() {
+  if (splitPointerMoveHandler) {
+    window.removeEventListener('pointermove', splitPointerMoveHandler)
+    splitPointerMoveHandler = null
+  }
+  if (splitPointerUpHandler) {
+    window.removeEventListener('pointerup', splitPointerUpHandler)
+    window.removeEventListener('pointercancel', splitPointerUpHandler)
+    splitPointerUpHandler = null
+  }
+}
+
+/** 解除分栏拖拽监听并结束拖拽态 */
+function teardownSplitDragListeners() {
+  clearSplitDragListeners()
+  isSplitDragging.value = false
+}
+
+/**
+ * 开始拖拽中间分栏滑块
+ * @param {PointerEvent} event
+ */
+function onSplitterPointerDown(event) {
+  if (event.button != null && event.button !== 0) return
+  event.preventDefault()
+  const root = splitRootRef.value
+  if (!root) return
+  clearSplitDragListeners()
+  isSplitDragging.value = true
+  /**
+   * 按指针横坐标更新左栏百分比
+   * @param {PointerEvent} moveEvent
+   */
+  splitPointerMoveHandler = (moveEvent) => {
+    const rect = root.getBoundingClientRect()
+    if (!rect.width) return
+    const nextPercent = ((moveEvent.clientX - rect.left) / rect.width) * 100
+    leftWidthPercent.value = clampSplitLeftPercent(nextPercent)
+  }
+  splitPointerUpHandler = () => {
+    teardownSplitDragListeners()
+  }
+  window.addEventListener('pointermove', splitPointerMoveHandler)
+  window.addEventListener('pointerup', splitPointerUpHandler)
+  window.addEventListener('pointercancel', splitPointerUpHandler)
+}
+
+/** 双击分栏滑块：恢复默认左右比例 */
+function resetSplitRatio() {
+  leftWidthPercent.value = SPLIT_LEFT_DEFAULT_PERCENT
+}
+
+/**
+ * 键盘微调左栏宽度
+ * @param {KeyboardEvent} event
+ */
+function onSplitterKeydown(event) {
+  const step = event.shiftKey ? 5 : 2
+  if (event.key === 'ArrowLeft') {
+    leftWidthPercent.value = clampSplitLeftPercent(leftWidthPercent.value - step)
+    event.preventDefault()
+  } else if (event.key === 'ArrowRight') {
+    leftWidthPercent.value = clampSplitLeftPercent(leftWidthPercent.value + step)
+    event.preventDefault()
+  }
+}
 
 /**
  * 按当前行决策取预览有效行（通过/待定计入；不通过/驳回不计）
@@ -174,7 +273,7 @@ function approvalPreviewLinesByAction(action) {
   })
 }
 
-/** 审批课程预览：投影跟当前 radio */
+/** 审批课表投影：跟当前 radio（左栏内嵌；原抽屉同源） */
 const approvalSchedulePreviewSlots = computed(() => {
   if (!props.application) {
     return buildAddDropApplicationSchedulePreview({
@@ -194,7 +293,9 @@ const approvalSchedulePreviewSlots = computed(() => {
   })
 })
 
-/** 预览抽屉学号姓名（申请学生） */
+/**
+ * @deprecated 增量 cd：抽屉已下线；保留学号姓名行计算供旧引用
+ */
 const approvalSchedulePersonLine = computed(() => {
   const app = props.application
   if (app?.studentId || app?.studentName) {
@@ -208,9 +309,44 @@ const approvalSchedulePersonLine = computed(() => {
   )
 })
 
-/** 打开课程预览 */
+/**
+ * @deprecated 增量 cs：改为 approvalScheduleFooterTipItems 框内序号分条；保留以免旧引用
+ * 增量 cr：左栏/抽屉课表底合并 tip（无排课若有 + 免责），对齐学生申请
+ * @returns {string}
+ */
+const approvalScheduleFooterCombinedTipText = computed(() =>
+  buildSchedulePreviewFooterCombinedTip(props.application?.studentId, t, isZh.value),
+)
+
+/**
+ * 增量 cs：课表底栏 tip 条目（有无排课则两条，否则仅免责）
+ * @returns {string[]}
+ */
+const approvalScheduleFooterTipItems = computed(() =>
+  listSchedulePreviewFooterTipItems(props.application?.studentId, t, isZh.value),
+)
+
+/**
+ * @deprecated 增量 cd：底栏「课程预览」已取消，课表改左栏内嵌
+ */
 function openSchedulePreview() {
-  schedulePreviewVisible.value = true
+  // 不再打开抽屉
+  schedulePreviewVisible.value = false
+}
+
+/**
+ * 审批行「修读方式」：加/退=正常；重修=同课号/同课程组
+ * @param {object} item 申请行
+ * @returns {string}
+ */
+function itemStudyModeLabel(item) {
+  const action = normalizeAddDropLineAction(item?.action)
+  if (action === 'Retake') {
+    const original = String(item?.replacesCourseCode || item?.originalCourseCode || '').trim()
+    const key = resolveRetakeStudyModeKey(item?.courseCode, original || item?.courseCode)
+    return studyModeLabel(key, t)
+  }
+  return studyModeLabel('normal', t)
 }
 
 /**
@@ -903,6 +1039,7 @@ watch(showPresets, (open) => {
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onPresetReposition)
   window.removeEventListener('scroll', onPresetReposition, true)
+  teardownSplitDragListeners()
 })
 
 function handleConfirm() {
@@ -1015,272 +1152,430 @@ function seatCapacityTone(item) {
         <div class="modal-body">
           <p v-if="batchHint" class="batch-hint">{{ batchHint }}</p>
 
-          <!-- 学分要求钉在上方，不随课程表滚动 -->
-          <div v-if="liveTermCreditStrip" class="approval-credit-strip approval-credit-strip--pin">
-            <AddDropTermCreditStrip
-              :key="'approval-strip-' + decisionRadioSyncKey"
-              :strip="liveTermCreditStrip"
-              :term-catch-up-credits="situationCatchUpDisplay"
-              :application-type="application?.type || ''"
-            />
-          </div>
-
-          <div class="modal-body__scroll">
-          <div v-if="showLineOps" class="lines-summary">
-            <div class="lines-summary-actions">
-              <button
-                type="button"
-                class="btn btn-outline btn-sm"
-                :disabled="!hasSelectedLines"
-                @click="applyDecisionToSelected('approved')"
-              >
-                {{ t('courseRegistration.approval.linePassAll') }}
-              </button>
-              <button
-                type="button"
-                class="btn btn-outline btn-sm"
-                :disabled="!hasSelectedLines"
-                @click="applyDecisionToSelected('rejected')"
-              >
-                {{ t('courseRegistration.approval.lineFailAll') }}
-              </button>
-              <button
-                type="button"
-                class="btn btn-outline btn-sm"
-                :disabled="!hasSelectedLines"
-                @click="applyDecisionToSelected('update_required')"
-              >
-                {{ t('courseRegistration.approval.lineReturnAll') }}
-              </button>
-            </div>
-            <div class="lines-table-wrap">
-              <table class="lines-table">
-                <thead>
-                  <tr>
-                    <th class="col-check">
-                      <input
-                        type="checkbox"
-                        :checked="allSelected"
-                        :disabled="!summaryItems.length"
-                        :aria-label="t('courseRegistration.approval.lineSelectAll')"
-                        @change="toggleSelectAll($event.target.checked)"
-                      />
-                    </th>
-                    <th class="col-index">{{ t('common.serialNo') }}</th>
-                    <th class="col-app-type">{{ t('courseRegistration.approval.typeLabel') }}</th>
-                    <th class="col-code">{{ t('courseRegistration.courses.code') }}</th>
-                    <th class="col-name">{{ t('courseRegistration.courses.name') }}</th>
-                    <th class="col-course-type">{{ t('courseRegistration.courses.type') }}</th>
-                    <th class="col-credits">{{ t('courseRegistration.courses.credits') }}</th>
-                    <th class="col-group">{{ t('courseRegistration.student.fieldGroupNo') }}</th>
-                    <th class="col-week">{{ t('courseRegistration.student.fieldWeekRange') }}</th>
-                    <th class="col-time">{{ t('courseRegistration.student.fieldClassTimeVenue') }}</th>
-                    <th class="col-lecturer">{{ t('courseRegistration.student.fieldLecturers') }}</th>
-                    <th class="col-seats">{{ t('courseRegistration.student.pickerSeatCapacityHeader') }}</th>
-                    <th class="col-op">{{ t('courseRegistration.approval.lineDecision') }}</th>
-                    <th class="col-line-comment">{{ t('courseRegistration.approval.lineCommentColumn') }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr
-                    v-for="(item, idx) in summaryItems"
-                    :key="itemKey(item, idx)"
-                    :class="{ 'is-decision-locked': isLineDecisionLocked(itemKey(item, idx)) }"
-                  >
-                    <td class="col-check">
-                      <input
-                        type="checkbox"
-                        :checked="!!selectedKeysMap[itemKey(item, idx)]"
-                        :disabled="isLineDecisionLocked(itemKey(item, idx))"
-                        @change="toggleRowSelected(itemKey(item, idx), $event.target.checked)"
-                      />
-                    </td>
-                    <td class="col-index">{{ idx + 1 }}</td>
-                    <td class="col-app-type" :title="actionTypeLabel(item.action)">
-                      <span class="type-tag" :class="actionTypeTagClass(item.action)">
-                        {{ actionTypeLabel(item.action) }}
-                      </span>
-                    </td>
-                    <td class="col-code" :title="item.courseCode || ''">{{ item.courseCode || '—' }}</td>
-                    <td class="col-name" :title="itemCourseName(item)">{{ itemCourseName(item) }}</td>
-                    <td class="col-course-type" :title="itemCourseTypeLabel(item)">{{ itemCourseTypeLabel(item) }}</td>
-                    <td class="col-credits">{{ item.credits ?? '—' }}</td>
-                    <td class="col-group" :title="sectionLabel(item)">{{ sectionLabel(item) }}</td>
-                    <td class="col-week" :title="itemWeekRange(item)">{{ itemWeekRange(item) }}</td>
-                    <td class="cr-time-venue" :title="itemTimeVenueText(item)">
-                      <template v-if="itemTimeVenueLines(item).length">
-                        <div
-                          v-for="(tv, li) in itemTimeVenueLines(item)"
-                          :key="li"
-                          class="cr-time-venue-line"
-                          :title="tv"
-                        >
-                          {{ tv }}
-                        </div>
-                      </template>
-                      <template v-else>—</template>
-                    </td>
-                    <td class="col-lecturer" :title="itemLecturer(item)">{{ itemLecturer(item) }}</td>
-                    <td class="col-seats" :title="seatCapacityLabel(item)">
-                      <span class="seat-status" :class="seatCapacityTone(item)">
-                        {{ seatCapacityLabel(item) }}
-                      </span>
-                    </td>
-                    <td class="col-op op-cell">
-                      <!-- 增量 bq：学生重提取消行只读灰胶囊 -->
-                      <span
-                        v-if="isCancelledLineDecision(itemKey(item, idx))"
-                        class="decision-capsule decision-capsule--cancelled"
-                      >{{ t('courseRegistration.student.listStatus.Cancelled') }}</span>
-                      <div
-                        v-else
-                        class="radio-group line-op-radios"
-                        :key="'ops-' + decisionRadioSyncKey + '-' + itemKey(item, idx)"
-                      >
-                        <label
-                          v-for="opt in LINE_ACTION_OPTIONS"
-                          :key="opt.value"
-                          class="radio-item"
-                          :class="{ 'is-locked': isLineDecisionLocked(itemKey(item, idx)) }"
-                        >
-                          <input
-                            type="radio"
-                            :name="'line-op-' + decisionRadioSyncKey + '-' + itemKey(item, idx)"
-                            :value="opt.value"
-                            :checked="lineDecisionsMap[itemKey(item, idx)] === opt.value"
-                            :disabled="isLineDecisionLocked(itemKey(item, idx))"
-                            @click.stop.prevent="setLineDecision(itemKey(item, idx), opt.value)"
-                          />
-                          <span>{{ t(opt.labelKey) }}</span>
-                        </label>
-                      </div>
-                    </td>
-                    <td class="col-line-comment">
-                      <button
-                        type="button"
-                        class="line-comment-btn"
-                        :class="{ 'has-comment': hasLineComment(itemKey(item, idx)) }"
-                        @click="openLineCommentEditor(itemKey(item, idx))"
-                      >
-                        {{
-                          isLineDecisionLocked(itemKey(item, idx))
-                            ? hasLineComment(itemKey(item, idx))
-                              ? t('courseRegistration.approval.lineCommentDetail')
-                              : '—'
-                            : lineCommentButtonLabel(itemKey(item, idx))
-                        }}
-                      </button>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- 增量 bf：课程表下学生附件材料（只读） -->
-          <section v-if="showAttachmentsSection" class="approval-attachments">
-            <div class="section-bar">{{ attachmentSectionTitle }}</div>
-            <div class="attachment-panel">
-              <div class="attachment-header">
-                <label class="attachment-label">
-                  {{ t('courseRegistration.student.dropAttachment') }}
-                  <span class="optional">（{{ t('courseRegistration.student.dropAttachmentOptional') }}）</span>
-                </label>
-              </div>
-              <ul v-if="attachmentFiles.length" class="detail-attach-list">
-                <li
-                  v-for="(file, idx) in attachmentFiles"
-                  :key="`approval-att-${file.fileName}-${idx}`"
-                  class="detail-attach-item"
-                >
-                  <AttachmentPreviewTrigger
-                    :file-name="file.fileName"
-                    :file-meta="file"
-                    :download-label="file.fileName"
-                    :show-download="true"
+          <!-- 增量 cl：左=课表+只读六列；右=学分条+批量+图示2全列审批表 -->
+          <div
+            v-if="showLineOps"
+            ref="splitRootRef"
+            class="approval-split"
+            :class="{ 'is-split-dragging': isSplitDragging }"
+          >
+            <aside
+              class="approval-split__left"
+              aria-label="schedule preview and course info"
+              :style="{ width: `${leftWidthPercent}%` }"
+            >
+              <div class="approval-split__left-scroll">
+                <!-- 增量 ch/cl：课表置左顶（标题 + compact 密度） -->
+                <div class="approval-split__schedule">
+                  <!-- 增量 cr：stretch=false 自然高度，无课表体内竖滑 -->
+                  <StudentSchedulePreviewPanel
+                    embedded
+                    compact
+                    :stretch="false"
+                    legend-mode="addDropPreview"
+                    :title="t('courseRegistration.student.applicationSchedulePreviewTitle')"
+                    :schedule="approvalSchedulePreviewSlots"
                   />
-                  <span v-if="formatAttachSize(file.size)" class="detail-attach-size">
-                    {{ formatAttachSize(file.size) }}
-                  </span>
-                </li>
-              </ul>
-              <div v-else class="attachment-file-row">
-                <span>{{ t('courseRegistration.approval.attachmentNone') }}</span>
-              </div>
-            </div>
-          </section>
-
-          <div v-if="showSharedComments" class="form-table" :class="{ 'form-table--after-lines': showLineOps }">
-            <div v-if="showWholeForm" class="form-row">
-              <div class="form-label">{{ tr('Action') }}</div>
-              <div class="form-value">
-                <div class="radio-group">
-                  <label v-for="opt in approvalActionOptions" :key="opt" class="radio-item">
-                    <input v-model="selectedAction" type="radio" :value="opt" />
-                    <span>{{ getApprovalActionLabel(opt, t) }}</span>
-                  </label>
+                </div>
+                <!-- 增量 cs：同一「提示」框；有两条则 1./2. -->
+                <div class="approval-split__schedule-hint-stack" role="note">
+                  <p class="approval-split__schedule-hint">
+                    <span class="approval-split__schedule-badge">{{
+                      t('courseRegistration.student.scheduleUntimedTipBadge')
+                    }}</span>
+                    <span class="approval-split__schedule-hint-text">
+                      <template v-if="approvalScheduleFooterTipItems.length > 1">
+                        <span
+                          v-for="(line, index) in approvalScheduleFooterTipItems"
+                          :key="'appr-tip-' + index"
+                          class="approval-split__schedule-hint-line"
+                        >
+                          {{ index + 1 }}. {{ line }}
+                        </span>
+                      </template>
+                      <template v-else>{{ approvalScheduleFooterTipItems[0] || '' }}</template>
+                    </span>
+                  </p>
+                </div>
+                <!-- 增量 cl：左下只读课程信息六列（无勾选/操作） -->
+                <div class="approval-split__course-info">
+                  <div class="lines-table-wrap lines-table-wrap--left-info">
+                    <table class="lines-table lines-table--left-info">
+                      <thead>
+                        <tr>
+                          <th class="col-index">{{ t('common.serialNo') }}</th>
+                          <th class="col-code">{{ t('courseRegistration.courses.code') }}</th>
+                          <th class="col-name">{{ t('courseRegistration.courses.name') }}</th>
+                          <th class="col-credits">{{ t('courseRegistration.courses.credits') }}</th>
+                          <th class="col-group">{{ t('courseRegistration.student.fieldGroupNo') }}</th>
+                          <th class="col-study-mode">{{ t('courseRegistration.student.retakeStudyMode') }}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr v-for="(item, idx) in summaryItems" :key="'left-' + itemKey(item, idx)">
+                          <td class="col-index">{{ idx + 1 }}</td>
+                          <td class="col-code" :title="item.courseCode || ''">{{ item.courseCode || '—' }}</td>
+                          <td class="col-name" :title="itemCourseName(item)">{{ itemCourseName(item) }}</td>
+                          <td class="col-credits">{{ item.credits ?? '—' }}</td>
+                          <td class="col-group" :title="sectionLabel(item)">{{ sectionLabel(item) }}</td>
+                          <td class="col-study-mode" :title="itemStudyModeLabel(item)">
+                            {{ itemStudyModeLabel(item) }}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
-            </div>
-            <div class="form-row">
-              <div class="form-label">{{ tr('Comments') }}</div>
-              <div class="form-value">
-                <div class="comments-box">
-                  <textarea
-                    v-model="comments"
-                    class="comments-input"
-                    maxlength="200"
-                    rows="5"
-                    :placeholder="t('common.pleaseInput')"
-                  />
-                  <div class="comments-footer">
-                    <div class="presets-wrap">
-                      <button
-                        ref="presetBtnRef"
-                        type="button"
-                        class="preset-btn"
-                        @click="togglePresets"
-                      >
-                        {{ tr('Common Comments') }}
-                      </button>
-                      <Teleport to="body">
-                        <div
-                          v-if="showPresets"
-                          class="add-drop-approval-preset-list"
-                          :style="presetListStyle"
+            </aside>
+
+            <div
+              class="approval-split__splitter"
+              role="separator"
+              aria-orientation="vertical"
+              :aria-valuenow="Math.round(leftWidthPercent)"
+              :aria-valuemin="SPLIT_LEFT_MIN_PERCENT"
+              :aria-valuemax="SPLIT_LEFT_MAX_PERCENT"
+              :aria-label="t('courseRegistration.student.splitPaneDragLabel')"
+              :title="t('courseRegistration.student.splitPaneDragHint')"
+              tabindex="0"
+              @pointerdown="onSplitterPointerDown"
+              @dblclick="resetSplitRatio"
+              @keydown="onSplitterKeydown"
+            />
+
+            <div class="approval-split__right">
+              <!-- 增量 ct：图示1（学分要求+蓝 tip）上钉，不进 right-scroll -->
+              <div
+                v-if="liveTermCreditStrip"
+                class="approval-credit-strip approval-credit-strip--right approval-credit-strip--pin"
+              >
+                <AddDropTermCreditStrip
+                  :key="'approval-strip-' + decisionRadioSyncKey"
+                  :strip="liveTermCreditStrip"
+                  :term-catch-up-credits="situationCatchUpDisplay"
+                  :application-type="application?.type || ''"
+                  :collapsible-situation-tip="true"
+                />
+              </div>
+              <div class="approval-split__right-scroll">
+                <div class="lines-summary">
+                  <div class="lines-summary-actions">
+                    <button
+                      type="button"
+                      class="btn btn-outline btn-sm"
+                      :disabled="!hasSelectedLines"
+                      @click="applyDecisionToSelected('approved')"
+                    >
+                      {{ t('courseRegistration.approval.linePassAll') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-outline btn-sm"
+                      :disabled="!hasSelectedLines"
+                      @click="applyDecisionToSelected('rejected')"
+                    >
+                      {{ t('courseRegistration.approval.lineFailAll') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-outline btn-sm"
+                      :disabled="!hasSelectedLines"
+                      @click="applyDecisionToSelected('update_required')"
+                    >
+                      {{ t('courseRegistration.approval.lineReturnAll') }}
+                    </button>
+                  </div>
+                  <div class="lines-table-wrap">
+                    <!-- 增量 cl：右表恢复图示2完整列 -->
+                    <table class="lines-table lines-table--split lines-table--full">
+                      <thead>
+                        <tr>
+                          <th class="col-check">
+                            <input
+                              type="checkbox"
+                              :checked="allSelected"
+                              :disabled="!summaryItems.length"
+                              :aria-label="t('courseRegistration.approval.lineSelectAll')"
+                              @change="toggleSelectAll($event.target.checked)"
+                            />
+                          </th>
+                          <th class="col-index">{{ t('common.serialNo') }}</th>
+                          <th class="col-app-type">{{ t('courseRegistration.approval.typeLabel') }}</th>
+                          <th class="col-code">{{ t('courseRegistration.courses.code') }}</th>
+                          <th class="col-name">{{ t('courseRegistration.courses.name') }}</th>
+                          <th class="col-course-type">{{ t('courseRegistration.courses.type') }}</th>
+                          <th class="col-credits">{{ t('courseRegistration.courses.credits') }}</th>
+                          <th class="col-group">{{ t('courseRegistration.student.fieldGroupNo') }}</th>
+                          <th class="col-week">{{ t('courseRegistration.student.fieldWeekRange') }}</th>
+                          <th class="col-time">{{ t('courseRegistration.student.fieldClassTimeVenue') }}</th>
+                          <th class="col-lecturer">{{ t('courseRegistration.student.fieldLecturers') }}</th>
+                          <th class="col-seats">{{ t('courseRegistration.student.pickerSeatCapacityHeader') }}</th>
+                          <th class="col-op">{{ t('courseRegistration.approval.lineDecision') }}</th>
+                          <th class="col-line-comment">{{ t('courseRegistration.approval.lineCommentColumn') }}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr
+                          v-for="(item, idx) in summaryItems"
+                          :key="itemKey(item, idx)"
+                          :class="{ 'is-decision-locked': isLineDecisionLocked(itemKey(item, idx)) }"
                         >
-                          <button
-                            v-for="(preset, index) in commonApprovalComments"
-                            :key="index"
-                            type="button"
-                            class="add-drop-approval-preset-item"
-                            @click="insertPreset(preset)"
-                          >
-                            {{ tr(preset) }}
-                          </button>
-                        </div>
-                      </Teleport>
+                          <td class="col-check">
+                            <input
+                              type="checkbox"
+                              :checked="!!selectedKeysMap[itemKey(item, idx)]"
+                              :disabled="isLineDecisionLocked(itemKey(item, idx))"
+                              @change="toggleRowSelected(itemKey(item, idx), $event.target.checked)"
+                            />
+                          </td>
+                          <td class="col-index">{{ idx + 1 }}</td>
+                          <td class="col-app-type" :title="actionTypeLabel(item.action)">
+                            <span class="type-tag" :class="actionTypeTagClass(item.action)">
+                              {{ actionTypeLabel(item.action) }}
+                            </span>
+                          </td>
+                          <td class="col-code" :title="item.courseCode || ''">{{ item.courseCode || '—' }}</td>
+                          <td class="col-name" :title="itemCourseName(item)">{{ itemCourseName(item) }}</td>
+                          <td class="col-course-type" :title="itemCourseTypeLabel(item)">
+                            {{ itemCourseTypeLabel(item) }}
+                          </td>
+                          <td class="col-credits">{{ item.credits ?? '—' }}</td>
+                          <td class="col-group" :title="sectionLabel(item)">{{ sectionLabel(item) }}</td>
+                          <td class="col-week" :title="itemWeekRange(item)">{{ itemWeekRange(item) }}</td>
+                          <td class="col-time" :title="itemTimeVenueText(item)">
+                            <template v-if="itemTimeVenueLines(item).length">
+                              <div
+                                v-for="(line, lineIdx) in itemTimeVenueLines(item)"
+                                :key="`tv-${itemKey(item, idx)}-${lineIdx}`"
+                                class="time-venue-line"
+                              >
+                                {{ line }}
+                              </div>
+                            </template>
+                            <template v-else>—</template>
+                          </td>
+                          <td class="col-lecturer" :title="itemLecturer(item)">{{ itemLecturer(item) }}</td>
+                          <td class="col-seats" :title="seatCapacityLabel(item)">
+                            <span class="seat-status" :class="seatCapacityTone(item)">
+                              {{ seatCapacityLabel(item) }}
+                            </span>
+                          </td>
+                          <td class="col-op op-cell">
+                            <span
+                              v-if="isCancelledLineDecision(itemKey(item, idx))"
+                              class="decision-capsule decision-capsule--cancelled"
+                            >{{ t('courseRegistration.student.listStatus.Cancelled') }}</span>
+                            <div
+                              v-else
+                              class="radio-group line-op-radios"
+                              :key="'ops-' + decisionRadioSyncKey + '-' + itemKey(item, idx)"
+                            >
+                              <label
+                                v-for="opt in LINE_ACTION_OPTIONS"
+                                :key="opt.value"
+                                class="radio-item"
+                                :class="{ 'is-locked': isLineDecisionLocked(itemKey(item, idx)) }"
+                              >
+                                <input
+                                  type="radio"
+                                  :name="'line-op-' + decisionRadioSyncKey + '-' + itemKey(item, idx)"
+                                  :value="opt.value"
+                                  :checked="lineDecisionsMap[itemKey(item, idx)] === opt.value"
+                                  :disabled="isLineDecisionLocked(itemKey(item, idx))"
+                                  @click.stop.prevent="setLineDecision(itemKey(item, idx), opt.value)"
+                                />
+                                <span>{{ t(opt.labelKey) }}</span>
+                              </label>
+                            </div>
+                          </td>
+                          <td class="col-line-comment">
+                            <button
+                              type="button"
+                              class="line-comment-btn"
+                              :class="{ 'has-comment': hasLineComment(itemKey(item, idx)) }"
+                              @click="openLineCommentEditor(itemKey(item, idx))"
+                            >
+                              {{
+                                isLineDecisionLocked(itemKey(item, idx))
+                                  ? hasLineComment(itemKey(item, idx))
+                                    ? t('courseRegistration.approval.lineCommentDetail')
+                                    : '—'
+                                  : lineCommentButtonLabel(itemKey(item, idx))
+                              }}
+                            </button>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- 增量 bf：课程表下学生附件材料（只读） -->
+                <section v-if="showAttachmentsSection" class="approval-attachments">
+                  <div class="section-bar">{{ attachmentSectionTitle }}</div>
+                  <div class="attachment-panel">
+                    <div class="attachment-header">
+                      <label class="attachment-label">
+                        {{ t('courseRegistration.student.dropAttachment') }}
+                        <span class="optional">（{{ t('courseRegistration.student.dropAttachmentOptional') }}）</span>
+                      </label>
                     </div>
-                    <span class="char-count">{{ comments.length }}/200</span>
+                    <ul v-if="attachmentFiles.length" class="detail-attach-list">
+                      <li
+                        v-for="(file, idx) in attachmentFiles"
+                        :key="`approval-att-${file.fileName}-${idx}`"
+                        class="detail-attach-item"
+                      >
+                        <AttachmentPreviewTrigger
+                          :file-name="file.fileName"
+                          :file-meta="file"
+                          :download-label="file.fileName"
+                          :show-download="true"
+                        />
+                        <span v-if="formatAttachSize(file.size)" class="detail-attach-size">
+                          {{ formatAttachSize(file.size) }}
+                        </span>
+                      </li>
+                    </ul>
+                    <div v-else class="attachment-file-row">
+                      <span>{{ t('courseRegistration.approval.attachmentNone') }}</span>
+                    </div>
+                  </div>
+                </section>
+
+                <div v-if="showSharedComments" class="form-table form-table--after-lines">
+                  <div v-if="showWholeForm" class="form-row">
+                    <div class="form-label">{{ tr('Action') }}</div>
+                    <div class="form-value">
+                      <div class="radio-group">
+                        <label v-for="opt in approvalActionOptions" :key="opt" class="radio-item">
+                          <input v-model="selectedAction" type="radio" :value="opt" />
+                          <span>{{ getApprovalActionLabel(opt, t) }}</span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="form-row">
+                    <div class="form-label">{{ tr('Comments') }}</div>
+                    <div class="form-value">
+                      <div class="comments-box">
+                        <textarea
+                          v-model="comments"
+                          class="comments-input"
+                          maxlength="200"
+                          rows="5"
+                          :placeholder="t('common.pleaseInput')"
+                        />
+                        <div class="comments-footer">
+                          <div class="presets-wrap">
+                            <button
+                              ref="presetBtnRef"
+                              type="button"
+                              class="preset-btn"
+                              @click="togglePresets"
+                            >
+                              {{ tr('Common Comments') }}
+                            </button>
+                            <Teleport to="body">
+                              <div
+                                v-if="showPresets"
+                                class="add-drop-approval-preset-list"
+                                :style="presetListStyle"
+                              >
+                                <button
+                                  v-for="(preset, index) in commonApprovalComments"
+                                  :key="index"
+                                  type="button"
+                                  class="add-drop-approval-preset-item"
+                                  @click="insertPreset(preset)"
+                                >
+                                  {{ tr(preset) }}
+                                </button>
+                              </div>
+                            </Teleport>
+                          </div>
+                          <span class="char-count">{{ comments.length }}/200</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <p v-if="formError" class="form-error">{{ formError }}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 批量审批（无行表）：保持纵向 -->
+          <div v-else class="modal-body__scroll">
+            <div v-if="showSharedComments" class="form-table">
+              <div v-if="showWholeForm" class="form-row">
+                <div class="form-label">{{ tr('Action') }}</div>
+                <div class="form-value">
+                  <div class="radio-group">
+                    <label v-for="opt in approvalActionOptions" :key="opt" class="radio-item">
+                      <input v-model="selectedAction" type="radio" :value="opt" />
+                      <span>{{ getApprovalActionLabel(opt, t) }}</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-label">{{ tr('Comments') }}</div>
+                <div class="form-value">
+                  <div class="comments-box">
+                    <textarea
+                      v-model="comments"
+                      class="comments-input"
+                      maxlength="200"
+                      rows="5"
+                      :placeholder="t('common.pleaseInput')"
+                    />
+                    <div class="comments-footer">
+                      <div class="presets-wrap">
+                        <button
+                          ref="presetBtnRef"
+                          type="button"
+                          class="preset-btn"
+                          @click="togglePresets"
+                        >
+                          {{ tr('Common Comments') }}
+                        </button>
+                        <Teleport to="body">
+                          <div
+                            v-if="showPresets"
+                            class="add-drop-approval-preset-list"
+                            :style="presetListStyle"
+                          >
+                            <button
+                              v-for="(preset, index) in commonApprovalComments"
+                              :key="index"
+                              type="button"
+                              class="add-drop-approval-preset-item"
+                              @click="insertPreset(preset)"
+                            >
+                              {{ tr(preset) }}
+                            </button>
+                          </div>
+                        </Teleport>
+                      </div>
+                      <span class="char-count">{{ comments.length }}/200</span>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
-
-          <p v-if="formError" class="form-error">{{ formError }}</p>
+            <p v-if="formError" class="form-error">{{ formError }}</p>
           </div>
         </div>
 
         <div class="modal-footer">
-          <button
-            v-if="showLineOps"
-            type="button"
-            class="btn btn-default approval-preview-btn"
-            @click="openSchedulePreview"
-          >
+          <!-- 增量 cd：底栏「课程预览」已取消（课表改左栏内嵌）；原按钮保留注释备查
+          <button v-if="showLineOps" type="button" class="btn btn-default approval-preview-btn" @click="openSchedulePreview">
             {{ t('courseRegistration.student.applicationSchedulePreviewButton') }}
           </button>
+          -->
           <div class="modal-footer-hints">
             <p v-if="dropRejectScheduleConflictHint" class="credit-soft-hint">
               {{ dropRejectScheduleConflictHint }}
@@ -1303,8 +1598,9 @@ function seatCapacityTone(item) {
       </div>
     </div>
 
-    <!-- 增量 bg：课程预览（投影跟当前行决策） -->
+    <!-- 增量 cd：底栏课程预览抽屉下线；v-if=false 保留原结构避免删代码 -->
     <ApplicationDetailDrawer
+      v-if="false"
       :visible="schedulePreviewVisible"
       :title="t('courseRegistration.student.applicationSchedulePreviewTitle')"
       :person-line="approvalSchedulePersonLine"
@@ -1314,24 +1610,31 @@ function seatCapacityTone(item) {
     >
       <StudentSchedulePreviewPanel
         embedded
+        :stretch="false"
         legend-mode="addDropPreview"
         :schedule="approvalSchedulePreviewSlots"
       />
       <template #footer>
+        <!-- 增量 cs：抽屉底栏同源序号分条（抽屉已弃用但仍对齐） -->
         <div class="application-schedule-preview-footer">
           <p class="application-schedule-preview-footer__tip" role="note">
             <span class="application-schedule-preview-footer__badge">{{
               t('courseRegistration.student.scheduleUntimedTipBadge')
             }}</span>
-            <span class="application-schedule-preview-footer__text">{{
-              t('courseRegistration.student.applicationSchedulePreviewFooterHint')
-            }}</span>
+            <span class="application-schedule-preview-footer__text">
+              <template v-if="approvalScheduleFooterTipItems.length > 1">
+                <span
+                  v-for="(line, index) in approvalScheduleFooterTipItems"
+                  :key="'appr-drawer-tip-' + index"
+                  class="application-schedule-preview-footer__line"
+                >
+                  {{ index + 1 }}. {{ line }}
+                </span>
+              </template>
+              <template v-else>{{ approvalScheduleFooterTipItems[0] || '' }}</template>
+            </span>
           </p>
-          <button
-            type="button"
-            class="btn btn-primary"
-            @click="schedulePreviewVisible = false"
-          >
+          <button type="button" class="btn btn-primary" @click="schedulePreviewVisible = false">
             {{ t('common.close') }}
           </button>
         </div>
@@ -1490,7 +1793,197 @@ function seatCapacityTone(item) {
 }
 
 .modal-panel--wide {
-  max-width: min(1400px, 98vw);
+  /* 增量 cf：对齐学生申请弹窗宽度 */
+  width: min(1920px, calc(100vw - 16px));
+  max-width: min(1920px, calc(100vw - 16px));
+}
+
+/* 增量 cd：审批左右分栏（对齐学生申请） */
+.approval-split {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.approval-split.is-split-dragging {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.approval-split.is-split-dragging * {
+  user-select: none;
+}
+
+.approval-split__left {
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.approval-split__left-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  /* 增量 ce：仅竖滚，禁止左右横滑 */
+  overflow-x: hidden;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 4px;
+  padding-bottom: 4px;
+}
+
+/* 增量 cl：学分条在右栏，矩阵跟栏宽防横滑 */
+.approval-split__right :deep(.adddrop-credit-matrix) {
+  min-width: 0;
+  width: 100%;
+}
+
+.approval-split__right :deep(.adddrop-term-credit-strip__panel) {
+  overflow-x: hidden;
+}
+
+/* @deprecated 增量 cl：学分条已移右；保留选择器以免旧布局引用报错 */
+.approval-split__left :deep(.adddrop-credit-matrix) {
+  min-width: 0;
+  width: 100%;
+}
+
+.approval-split__left :deep(.adddrop-term-credit-strip__panel) {
+  overflow-x: hidden;
+}
+
+/*
+ * 增量 cr（修订 ch/cl）：课表自然高度，不占满剩余空间、无体内竖滑；
+ * 课程信息表随之下移，竖滚仅 left-scroll。
+ */
+.approval-split__schedule {
+  flex: 0 0 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 增量 cl：左下只读课程信息六列 */
+.approval-split__course-info {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+/*
+ * @deprecated 增量 cn：左表样式改写在通用 .lines-table / .lines-table-wrap 之后，
+ * 避免被 min-width:1100px 与 overflow-x:auto 盖掉；此处仅保留 course-info 容器。
+ * 增量 cr：内嵌 panel 改为自然高度（配合 stretch=false）。
+ */
+.approval-split__schedule :deep(.schedule-preview-panel.is-embedded) {
+  flex: 0 0 auto;
+  min-height: 0;
+  height: auto;
+}
+
+.approval-split__schedule-hint-stack {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.approval-split__schedule-hint {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.approval-split__schedule-badge {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.approval-split__schedule-hint-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* 增量 cs：同一 tip 框内序号分条 */
+.approval-split__schedule-hint-line {
+  display: block;
+}
+
+.approval-split__splitter {
+  flex: 0 0 8px;
+  width: 8px;
+  margin: 0 2px;
+  align-self: stretch;
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+  border: none;
+  padding: 0;
+  outline: none;
+}
+
+.approval-split__splitter::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  transform: translateX(-50%);
+  background: #e5e7eb;
+  transition: background 0.12s ease, width 0.12s ease;
+}
+
+.approval-split__splitter:hover::before,
+.approval-split__splitter:focus-visible::before,
+.approval-split.is-split-dragging .approval-split__splitter::before {
+  width: 2px;
+  background: #60a5fa;
+}
+
+.approval-split__right {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.approval-split__right-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  /* 增量 cl：右表列多，表体横滚由 .lines-table-wrap；外层仍竖滚 */
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-right: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
 }
 
 .modal-header {
@@ -1539,13 +2032,23 @@ function seatCapacityTone(item) {
   margin: 0 0 12px;
 }
 
-/* 学分要求上钉：不滚，避免 sticky 透出操作钮 */
+/* 增量 cl：右顶学分条与批量区间距 */
+.approval-credit-strip--right {
+  flex-shrink: 0;
+  margin: 0 0 10px;
+}
+
+/*
+ * 增量 ct：右栏图示1上钉（对齐重提 resubmit-credit-strip--pin）
+ * 不滚，避免 sticky 透出操作钮
+ */
 .approval-credit-strip--pin {
   flex-shrink: 0;
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   padding: 0 0 8px;
   background: #fff;
   border-bottom: 1px solid #e5e7eb;
+  z-index: 2;
 }
 
 .modal-body__scroll {
@@ -1574,12 +2077,60 @@ function seatCapacityTone(item) {
   border-radius: 6px;
 }
 
+/* 增量 ce/cm：分栏右表禁止横滑，列宽自适应 */
+.approval-split__right .lines-table-wrap {
+  overflow-x: hidden;
+}
+
 .lines-table {
   width: 100%;
+  /* @deprecated 增量 cm/cn：硬底会撑出横滑；分栏/左表用更高权重覆盖为 0 */
   min-width: 1100px;
   table-layout: fixed;
   border-collapse: collapse;
   font-size: 11px;
+}
+
+/* 增量 cd/ce/cm：精简列 + 取消硬底，跟右栏宽度 */
+.lines-table--split {
+  min-width: 0;
+  width: 100%;
+}
+
+/* 增量 ci：课程信息五列（课号/课名/学分/分组/修读方式）间距更匀；红框列不动 */
+.lines-table--split .col-code {
+  width: 6.5em;
+  min-width: 6em;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.lines-table--split .col-name {
+  width: 10%;
+  min-width: 0;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.lines-table--split .col-credits {
+  width: 3.5em;
+  min-width: 3.2em;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.lines-table--split .col-group {
+  width: 11%;
+  min-width: 0;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.lines-table--split .col-study-mode {
+  width: 7em;
+  min-width: 6.5em;
+  padding-left: 8px;
+  padding-right: 10px;
 }
 
 .lines-table th,
@@ -1659,8 +2210,15 @@ function seatCapacityTone(item) {
 .type-retake { background: #fef3c7; color: #b45309; }
 
 .col-course-type {
+  /* 增量 cd：中间课程信息列已去掉课程类型；保留样式供旧引用 */
   width: 5em;
   min-width: 4.5em;
+  white-space: nowrap;
+}
+
+.col-study-mode {
+  width: 7.5em;
+  min-width: 6.5em;
   white-space: nowrap;
 }
 
@@ -1747,6 +2305,35 @@ function seatCapacityTone(item) {
   padding-right: 16px;
 }
 
+/* 增量 ce/cg：分栏右表操作列跟三行竖排收窄 */
+.lines-table--split th.col-op,
+.lines-table--split td.col-op,
+.lines-table--split td.op-cell {
+  width: 6.5em;
+  min-width: 0;
+  white-space: normal;
+  padding-right: 8px;
+  vertical-align: top;
+}
+
+.lines-table--split .radio-group.line-op-radios {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.lines-table--split .col-seats {
+  width: 7em;
+  min-width: 0;
+}
+
+.lines-table--split .col-line-comment {
+  width: 6.5em;
+  min-width: 0;
+  padding-left: 8px;
+}
+
 .col-line-comment {
   width: 8em;
   min-width: 7em;
@@ -1793,12 +2380,197 @@ function seatCapacityTone(item) {
   margin-top: 1px;
 }
 
+/* 增量 cl：右表上课时间地点多行 */
+.time-venue-line {
+  white-space: nowrap;
+  line-height: 1.3;
+}
+
+.time-venue-line + .time-venue-line {
+  margin-top: 1px;
+}
+
+/*
+ * 增量 cm/co：全列右表跟栏宽无横滑；
+ * co：各列显式 % 约满 100%，弹性给课名/时间/教师，避免剩余宽堆中间把评价意见顶贴右缘
+ */
+.lines-table--full {
+  min-width: 0;
+  width: 100%;
+  table-layout: fixed;
+}
+
+.lines-table--full .col-check {
+  width: 2.5%;
+  min-width: 0;
+  padding-left: 2px;
+  padding-right: 2px;
+}
+
+.lines-table--full .col-index {
+  width: 3%;
+  min-width: 0;
+}
+
+.lines-table--full .col-app-type {
+  width: 5.5%;
+  min-width: 0;
+}
+
+.lines-table--full .col-code {
+  width: 6.5%;
+  min-width: 0;
+  padding-left: 3px;
+  padding-right: 3px;
+}
+
+.lines-table--full .col-name,
+.lines-table--full .col-group,
+.lines-table--full .col-time,
+.lines-table--full .col-lecturer,
+.lines-table--full .col-course-type {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lines-table--full .col-name {
+  width: 12%;
+}
+
+.lines-table--full .col-course-type {
+  width: 5.5%;
+}
+
+.lines-table--full .col-credits {
+  width: 3%;
+  min-width: 0;
+  padding-left: 2px;
+  padding-right: 2px;
+}
+
+.lines-table--full .col-group {
+  width: 7%;
+}
+
+.lines-table--full .col-week {
+  width: 3.5%;
+  min-width: 0;
+}
+
+.lines-table--full .col-time {
+  width: 14.5%;
+  max-width: none;
+}
+
+.lines-table--full .col-lecturer {
+  width: 10%;
+  white-space: nowrap;
+}
+
+/* 增量 cp：名额列加宽，表头「可选名额/总名额」尽量完整 */
+.lines-table--full .col-seats {
+  width: 9.5%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lines-table--full th.col-seats {
+  white-space: normal;
+  line-height: 1.25;
+  word-break: keep-all;
+}
+
+.lines-table--full .time-venue-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 操作 / 评价意见：紧凑跟随；增量 cp：禁止 radio 溢出遮挡名额 */
+.lines-table--full th.col-op,
+.lines-table--full td.col-op,
+.lines-table--full td.op-cell {
+  width: 8%;
+  min-width: 0;
+  padding-left: 6px;
+  padding-right: 4px;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.lines-table--full .col-line-comment {
+  width: 8.5%;
+  min-width: 0;
+  padding-left: 4px;
+  padding-right: 6px;
+}
+
+/*
+ * 增量 cn：左下六列表样式必须在 .lines-table / .col-* 通用规则之后，
+ * 双 class 盖过 min-width:1100 与各列 min-width，禁止横滑
+ */
+.lines-table-wrap.lines-table-wrap--left-info {
+  margin-top: 4px;
+  overflow-x: hidden;
+}
+
+.lines-table.lines-table--left-info {
+  min-width: 0;
+  width: 100%;
+  table-layout: fixed;
+}
+
+.lines-table.lines-table--left-info th,
+.lines-table.lines-table--left-info td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.lines-table.lines-table--left-info .col-index {
+  width: 2.6em;
+  min-width: 0;
+}
+
+.lines-table.lines-table--left-info .col-code {
+  width: 16%;
+  min-width: 0;
+}
+
+.lines-table.lines-table--left-info .col-name {
+  width: 26%;
+  min-width: 0;
+  max-width: none;
+}
+
+.lines-table.lines-table--left-info .col-credits {
+  width: 2.8em;
+  min-width: 0;
+  text-align: center;
+}
+
+.lines-table.lines-table--left-info .col-group {
+  width: 20%;
+  min-width: 0;
+  max-width: none;
+}
+
+.lines-table.lines-table--left-info .col-study-mode {
+  width: 24%;
+  min-width: 0;
+}
+
 .radio-group.line-op-radios {
+  /* 增量 cg：通过 / 不通过 / 已驳回 三小行竖排 */
   display: inline-flex;
-  flex-direction: row;
+  flex-direction: column;
   flex-wrap: nowrap;
-  align-items: center;
-  gap: 6px 10px;
+  align-items: flex-start;
+  gap: 4px;
   white-space: nowrap;
 }
 
@@ -2030,6 +2802,7 @@ function seatCapacityTone(item) {
   border-top: 1px solid #f0f0f0;
 }
 
+/** @deprecated 增量 cd：底栏预览按钮已取消，样式保留 */
 .approval-preview-btn {
   flex-shrink: 0;
 }
@@ -2085,6 +2858,13 @@ function seatCapacityTone(item) {
   flex: 1;
   min-width: 0;
   font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.application-schedule-preview-footer__line {
+  display: block;
 }
 
 .credit-soft-hint {

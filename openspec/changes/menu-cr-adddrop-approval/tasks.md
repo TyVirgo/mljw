@@ -237,3 +237,99 @@
 ## 47. 整窗加宽防重叠（增量 cc）
 
 - [x] 47.1 更新 proposal/design（对齐 student cq）
+
+## 48. 审批左右分栏与课程信息列（增量 cd）
+
+- [x] 48.1 更新 proposal/design/spec
+- [x] 48.2 审批弹窗左右分栏：左学分+内嵌课表，右批量+表+附件
+- [x] 48.3 右表中间列改为课号/课名/学分/分组/修读方式；保留红框列；取消底栏课程预览抽屉
+
+## 49. 蓝 tip 收起与分栏防横滑（增量 ce）
+
+- [x] 49.1 更新 proposal/design/spec
+- [x] 49.2 审批学分条 `collapsibleSituationTip` 默认收起
+- [x] 49.3 左右分栏默认比例与表宽自适应，消除左右横滑
+
+## 50. 弹窗加宽与 demo 无课表冲突（增量 cf）
+
+- [x] 50.1 更新 proposal/design/spec
+- [x] 50.2 审批弹窗宽度对齐学生申请
+- [x] 50.3 enrich 单段 meetings；审批 demo 预览无冲突叹号
+
+## 51. demo 避 XMUM 基线与操作三行（增量 cg）
+
+- [x] 51.1 更新 proposal/design/spec
+- [x] 51.2 逐行调整审批队列 Add/Retake 时段避开演示基线
+- [x] 51.3 操作列 radio 三小行竖排
+
+## 52. 审批课表紧凑对齐申请（增量 ch）
+
+- [x] 52.1 更新 proposal/design/spec
+- [x] 52.2 WeekScheduleGrid compact stretch 行高上限压低
+- [x] 52.3 审批左栏课表标题/容器/tip 对齐申请弹窗
+
+## 53. 右表课程信息列间距（增量 ci）
+
+- [x] 53.1 更新 proposal/design/spec
+- [x] 53.2 `.lines-table--split` 课名/分组/修读方式列宽与 padding 微调
+- [x] 53.3 确认红框操作相关列未改宽
+
+## 54. 审批主表隐藏费用相关列（增量 cj）
+
+- [x] 54.1 更新 proposal/design/spec
+- [x] 54.2 `getAddDropApprovalListColumns` 去掉 fee/bill；历史再去掉 paymentRemaining
+- [x] 54.3 确认筛区账单与操作入口仍在
+
+## 55. 缴费延期迁入账单明细（增量 ck）
+
+- [x] 55.1 更新 proposal/design/spec
+- [x] 55.2 历史列表操作列去掉缴费延期
+- [x] 55.3 账单明细底栏关闭旁接入缴费延期并打开原延期弹窗
+
+## 56. 审批分栏重排双表（增量 cl）
+
+- [x] 56.1 更新 proposal/design/spec
+- [x] 56.2 学分条移右顶；左上课表、左下只读六列表
+- [x] 56.3 右表恢复图示2列（类型/周/地点/教师等）
+
+## 57. 分栏去横滑并保操作意见列（增量 cm）
+
+- [x] 57.1 更新 proposal/design/spec
+- [x] 57.2 调整默认左右比例；去掉表硬 min-width
+- [x] 57.3 左右表 overflow-x hidden；右表操作/评价意见保留可见
+
+## 58. 左表层叠修复与右栏加宽（增量 cn）
+
+- [x] 58.1 更新 proposal/design/spec
+- [x] 58.2 左表/wrap 选择器权重与源序，强制无横滑
+- [x] 58.3 默认左栏约 41%，右栏加宽
+
+## 59. 右表列宽重分配（增量 co）
+
+- [x] 59.1 更新 proposal/design/spec
+- [x] 59.2 `.lines-table--full` 全列约 100% 宽度重分配
+
+## 60. 名额列防遮挡（增量 cp）
+
+- [x] 60.1 更新 proposal/design/spec
+- [x] 60.2 加宽 col-seats；操作列 overflow 收敛
+
+## 61. 账单明细底栏按钮主次互换（增量 cq）
+
+- [x] 61.1 更新 proposal/design/spec
+- [x] 61.2 缴费延期 primary、关闭 outline
+
+## 62. 合并 tip + 课表自然高度（增量 cr）
+
+- [x] 62.1 更新 proposal/design/spec
+- [x] 62.2 左栏/抽屉单 tip 含无排课；stretch=false；左栏整体竖滚
+
+## 63. tip 框内序号分条（增量 cs）
+
+- [x] 63.1 更新 proposal/design/spec
+- [x] 63.2 左栏/抽屉同源条目列表；有两条则 1./2.
+
+## 64. 右栏图示1上钉（增量 ct）
+
+- [x] 64.1 更新 proposal/design/spec
+- [x] 64.2 学分条+蓝 tip 移出 right-scroll 并 `--pin`；批量+表下滚

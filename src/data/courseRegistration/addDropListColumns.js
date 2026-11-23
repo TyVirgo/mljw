@@ -133,20 +133,23 @@ export const ADD_DROP_LIST_COLUMNS_BY_TYPE = {
 }
 
 /**
- * 审批列表列：固定含状态 + 申请类型；超出学分/预估费用/账单紧挨学号前
+ * 审批列表列：固定含状态 + 申请类型；超出学分/重修学分紧挨学号前
+ * 增量 cj：主表不再展示预估费用（fee）、账单（bill）、缴费剩余时间（paymentRemaining）
  * 不含加/退/重修课名、分组、周次、时间地点、教师（进详情）
  * @param {string} [type]
  * @param {{ showCheck?: boolean, showPaymentRemaining?: boolean }} [opts]
+ *   showPaymentRemaining：历史 tab 为 true 时追加「发送邮件次数」（paymentRemindCount）；
+ *   缴费剩余列已下线，opts 名保留以免调用方改动
  */
 export function getAddDropApprovalListColumns(type = '', opts = {}) {
   const prefix = []
   if (opts.showCheck) prefix.push('check')
   prefix.push('serial', 'applicationNo', 'status', 'type', 'needDrop')
 
-  /** 费用相关：超出学分（加课毕业超出）→ 重修学分 → 预估费用 → 账单 [→ 发送邮件次数 → 缴费剩余] */
+  /** 学分相关：超出学分（加课毕业超出）→ 重修学分；历史再加发送邮件次数 */
   const feeBlock = opts.showPaymentRemaining
-    ? ['excessCredits', 'retakeCredits', 'fee', 'bill', 'paymentRemindCount', 'paymentRemaining']
-    : ['excessCredits', 'retakeCredits', 'fee', 'bill']
+    ? ['excessCredits', 'retakeCredits', 'paymentRemindCount']
+    : ['excessCredits', 'retakeCredits']
 
   prefix.push(...feeBlock, 'studentId', 'studentName')
 

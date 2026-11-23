@@ -137,3 +137,5 @@
 119. **默认左栏加宽（增量 co）：** `SPLIT_LEFT_DEFAULT_PERCENT` 45→56，`MAX` 62→68；学分条 panel/矩阵 `min-width` + 左栏可横滚兜底，避免 fixed 表在窄左栏把胶囊挤成缩略
 120. **胶囊自适应字号（增量 cp）：** `.adddrop-detail-tag` 用 `clamp(10px, 0.85vw, 12px)`；格内大数字仍约 13px，保持层次
 121. **整窗加宽防重叠（增量 cq）：** `.cr-adddrop-modal` 提至约 `min(1920px, calc(100vw - 16px))`，overlay 边距略收。矩阵 `min-width` 再抬；胶囊勿 `overflow:visible` 互相盖字，窄容器横滚
+122. **课表底 tip 合并单条（增量 cr）：** 左栏 `#schedule-footer-hint` 与抽屉底栏由双 tip 改为单 tip：`buildSchedulePreviewFooterCombinedTip`（`listUntimedMyResultCourses` + `applicationSchedulePreviewFooterHint`）。有无排课拼接正文；无则仅免责。徽章仍用 `scheduleUntimedTipBadge`
+123. **同一 tip 框内序号分条（增量 cs）：** `listSchedulePreviewFooterTipItems` 返回条目数组；有无排课 → `[无排课, 免责]` 模板渲染 `1.`/`2.`；仅免责 → 单段不加序号。`buildSchedulePreviewFooterCombinedTip` 标弃用（改走条目列表）。申请/审批同源
