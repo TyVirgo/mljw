@@ -13,11 +13,22 @@ const props = defineProps({
   fileName: { type: String, default: '' },
   fileMeta: { type: Object, default: null },
   localFile: { type: Object, default: null },
+  /**
+   * 增量 cu：遮罩 z-index；默认 1800，盖过审批弹窗（约 1400）等宿主层
+   * @type {number|string|null}
+   */
+  overlayZIndex: { type: [Number, String], default: 1800 },
 })
 
 const emit = defineEmits(['close'])
 
 const { t } = useAppI18n()
+
+/** 预览遮罩样式：解析 overlayZIndex，非法时回退 1800 */
+const overlayStyle = computed(() => {
+  const z = Number(props.overlayZIndex)
+  return { zIndex: Number.isFinite(z) && z > 0 ? z : 1800 }
+})
 
 const blobUrl = ref('')
 
@@ -55,7 +66,12 @@ function handleOverlayClick(event) {
 
 <template>
   <Teleport to="body">
-    <div v-if="visible && fileName" class="preview-overlay" @click="handleOverlayClick">
+    <div
+      v-if="visible && fileName"
+      class="preview-overlay"
+      :style="overlayStyle"
+      @click="handleOverlayClick"
+    >
       <div class="preview-panel" role="dialog" aria-modal="true" @click.stop>
         <header class="preview-header">
           <div>
@@ -113,7 +129,8 @@ function handleOverlayClick(event) {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1100;
+  /* 增量 cu：CSS 兜底；实际以 overlayStyle（默认 1800）为准 */
+  z-index: 1800;
   padding: 24px;
 }
 .preview-panel {

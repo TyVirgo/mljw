@@ -16,7 +16,10 @@ import {
 const props = defineProps({
   visible: Boolean,
   application: { type: Object, default: null },
-  /** 增量 ck：是否展示底栏「缴费延期」（逾期待缴由父页判定） */
+  /**
+   * 增量 ck：是否展示底栏「缴费延期」
+   * 增量 cw：父页对凡待缴（含未逾期）传 true
+   */
   showPaymentExtend: { type: Boolean, default: false },
 })
 
@@ -193,7 +196,8 @@ function handleOverlayClick(event) {
 
         <div class="bill-footer">
           <!--
-            增量 ck：缴费延期在关闭左侧；仅逾期待缴由父页打开
+            增量 ck：缴费延期在关闭左侧
+            增量 cw：凡待缴可由父页打开（含未逾期）
             增量 cq：延期主色实心、关闭描边次要
           -->
           <button

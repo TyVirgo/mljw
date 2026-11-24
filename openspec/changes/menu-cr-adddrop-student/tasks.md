@@ -579,3 +579,15 @@
 
 - [x] 101.1 更新 proposal/design/spec
 - [x] 101.2 `listSchedulePreviewFooterTipItems`；有两条则 1./2.，仅免责无序号
+
+## 102. 去列表账单 + 重提左右分栏（增量 cv）
+
+- [x] 102.1 更新 proposal/design/spec
+- [x] 102.2 公共列去掉 bill
+- [x] 102.3 重提左课表右表单；去底栏预览按钮
+
+## 103. 重提无横滑 + 声明勾选（增量 cw）
+
+- [x] 103.1 更新 proposal/design/spec
+- [x] 103.2 重提加宽/左收；右表去横滑
+- [x] 103.3 详情声明勾选样式微调

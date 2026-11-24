@@ -91,3 +91,5 @@
 74. **合并 tip + 课表自然高度（增量 cr）：** 左栏 tip 用 `buildSchedulePreviewFooterCombinedTip(application.studentId)` 单条（对齐 student cr）。`StudentSchedulePreviewPanel` 传 `stretch=false`；`.approval-split__schedule` / 内嵌 panel 改为 `flex: 0 0 auto`，课表完整自然高度、无 `.week-grid-body` 内部竖滑；课程信息表在 tip 下随高度下移；仅左栏 `approval-split__left-scroll` 竖滚。
 75. **tip 框内序号分条（增量 cs）：** 左栏改用 `listSchedulePreviewFooterTipItems(application.studentId)`；有两条渲染 `1.`/`2.`，仅免责无序号（对齐 student cs）。
 76. **右栏图示1上钉（增量 ct）：** `approval-credit-strip` 移出 `approval-split__right-scroll`，加 `--pin`（对齐重提 `resubmit-credit-strip--pin`）；scroll 内仅批量钮+课程表+附件/意见。恢复分栏后丢失的「上钉下滚」，不用 body sticky。
+77. **附件预览盖过审批（增量 cu）：** 根因：预览 `z-index:1100` < 审批 `1400`。`AttachmentPreviewModal` 默认抬至 `1800`（高于审批/行意见/确认框常用档），可选 `overlayZIndex`；`AttachmentPreviewTrigger` 透传。重提等宿主弹窗一并受益。
+78. **待缴明细常显缴费延期（增量 cw）：** `canRegeneratePaymentOrder` 去掉「已逾期」门槛；已通过/部分通过且 `billStatus=pending` 即可在账单明细底栏显示「缴费延期」（含新生成未逾期单）。

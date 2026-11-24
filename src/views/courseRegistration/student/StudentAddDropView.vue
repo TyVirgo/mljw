@@ -1703,6 +1703,9 @@ const COLUMN_HEADER_KEYS = {
   actions: 'common.actions',
 }
 
+/**
+ * @deprecated 增量 cv：主表已去掉账单列；保留文案函数以免旧引用
+ */
 function billLabel(status) {
   if (!status || status === 'none') return '—'
   return t(`courseRegistration.approval.bill.${status}`)

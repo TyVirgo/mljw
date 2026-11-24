@@ -1838,17 +1838,19 @@ function retakeRowPreviousGrades(item) {
 .checkbox-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   font-size: 13px;
   color: #111827;
   flex-wrap: nowrap;
+  /* 增量 cw：勾选与文案垂直居中、间距略松 */
+  min-height: 22px;
 }
 
 .checkbox-row input {
   flex-shrink: 0;
   margin: 0;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   appearance: none;
   -webkit-appearance: none;
   border: 1px solid #d1d5db;
@@ -1857,7 +1859,6 @@ function retakeRowPreviousGrades(item) {
   cursor: default;
   opacity: 1;
   position: relative;
-  flex-shrink: 0;
 }
 
 .checkbox-row input:checked {
@@ -1868,10 +1869,10 @@ function retakeRowPreviousGrades(item) {
 .checkbox-row input:checked::after {
   content: '';
   position: absolute;
-  left: 4px;
-  top: 1px;
-  width: 3px;
-  height: 7px;
+  left: 4.5px;
+  top: 1.5px;
+  width: 4px;
+  height: 8px;
   border: solid #fff;
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
@@ -1879,7 +1880,7 @@ function retakeRowPreviousGrades(item) {
 
 .checkbox-row span {
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.4;
 }
 
 .attachment-panel {

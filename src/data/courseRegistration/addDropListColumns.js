@@ -161,7 +161,10 @@ export function getAddDropApprovalListColumns(type = '', opts = {}) {
   return [...prefix, ...middle, 'programme', 'submittedAt', 'actions']
 }
 
-/** 学生端混合列表公共列（个性字段进详情；账单与审批历史同源） */
+/**
+ * 学生端混合列表公共列（个性字段进详情）
+ * 增量 cv：主表去掉 bill（对齐审批 cj）；待缴仍走门控/缴费菜单
+ */
 export const ADD_DROP_COMMON_LIST_COLUMNS = [
   'serial',
   'applicationNo',
@@ -169,7 +172,6 @@ export const ADD_DROP_COMMON_LIST_COLUMNS = [
   'type',
   'needDrop',
   'status',
-  'bill',
   'submittedAt',
   'actions',
 ]

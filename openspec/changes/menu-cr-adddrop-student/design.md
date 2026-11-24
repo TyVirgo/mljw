@@ -139,3 +139,5 @@
 121. **整窗加宽防重叠（增量 cq）：** `.cr-adddrop-modal` 提至约 `min(1920px, calc(100vw - 16px))`，overlay 边距略收。矩阵 `min-width` 再抬；胶囊勿 `overflow:visible` 互相盖字，窄容器横滚
 122. **课表底 tip 合并单条（增量 cr）：** 左栏 `#schedule-footer-hint` 与抽屉底栏由双 tip 改为单 tip：`buildSchedulePreviewFooterCombinedTip`（`listUntimedMyResultCourses` + `applicationSchedulePreviewFooterHint`）。有无排课拼接正文；无则仅免责。徽章仍用 `scheduleUntimedTipBadge`
 123. **同一 tip 框内序号分条（增量 cs）：** `listSchedulePreviewFooterTipItems` 返回条目数组；有无排课 → `[无排课, 免责]` 模板渲染 `1.`/`2.`；仅免责 → 单段不加序号。`buildSchedulePreviewFooterCombinedTip` 标弃用（改走条目列表）。申请/审批同源
+124. **去列表账单 + 重提左右分栏（增量 cv）：** `ADD_DROP_COMMON_LIST_COLUMNS` 去掉 `bill`。`AddDropResubmitModal`：左栏内嵌 `StudentSchedulePreviewPanel`（compact、`stretch=false`）+ 同源 tip；右栏保留学分钉 + 行表 + 附件；弹窗加宽；底栏去掉「课程预览」；抽屉入口标弃用
+125. **重提无横滑 + 声明勾选（增量 cw）：** 面板约 `min(1920px, calc(100vw - 16px))`；左栏约 36%；右 `.lines-table` 去硬 `min-width`，wrap `overflow-x:hidden`。详情 `checkbox-row` 勾选略放大、对勾几何与间距微调

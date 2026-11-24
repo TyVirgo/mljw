@@ -333,3 +333,13 @@
 
 - [x] 64.1 更新 proposal/design/spec
 - [x] 64.2 学分条+蓝 tip 移出 right-scroll 并 `--pin`；批量+表下滚
+
+## 65. 附件预览盖过审批（增量 cu）
+
+- [x] 65.1 更新 proposal/design/spec
+- [x] 65.2 PreviewModal 默认 z≈1800 + overlayZIndex；Trigger 透传
+
+## 66. 待缴明细常显缴费延期（增量 cw）
+
+- [x] 66.1 更新 proposal/design/spec
+- [x] 66.2 `canRegeneratePaymentOrder` 放宽为凡待缴即可

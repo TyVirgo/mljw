@@ -783,12 +783,13 @@ export function canRemindPayment(app, _now = Date.now()) {
 }
 
 /**
- * 历史「缴费延期」：仅待缴且已逾期（增量 bp：含部分通过；未逾期不出入口）
+ * 历史「缴费延期」：已通过/部分通过且待缴即可（增量 cw：含未逾期、新生成账单）
  * @param {object|null|undefined} app
- * @param {number} [now]
+ * @param {number} [now] 保留参数以兼容调用方；本步不再用逾期判定
  * @returns {boolean}
  */
 export function canRegeneratePaymentOrder(app, now = Date.now()) {
+  void now
   if (
     !app ||
     (app.status !== 'Approved' && app.status !== 'PartiallyApproved') ||
@@ -796,8 +797,7 @@ export function canRegeneratePaymentOrder(app, now = Date.now()) {
   ) {
     return false
   }
-  const info = getPaymentRemainingInfo(app, now)
-  return info.kind === 'overdue'
+  return true
 }
 
 export function buildPaymentRemindDraft(app, t) {

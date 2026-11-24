@@ -1,7 +1,7 @@
 <script setup>
 /**
  * 已驳回申请：重新提交弹窗
- * 对标审批行表列序；驳回行可「修改|取消」；课程预览；顶部学分要求
+ * 对标审批行表列序；驳回行可「修改|取消」；增量 cv：左右分栏左课表右表单
  */
 import { computed, ref, watch } from 'vue'
 import { useAppI18n } from '../../composables/useAppI18n.js'
@@ -21,6 +21,7 @@ import { addDropLineActionTagClass } from '../../data/courseRegistration/addDrop
 import {
   buildAddDropApplicationSchedulePreview,
   listMyResultCourses,
+  listSchedulePreviewFooterTipItems,
 } from '../../data/courseRegistration/studentMyResultCourses.js'
 import { getCurrentStudent } from '../../data/mockCurrentStudent.js'
 import { formatSchedulePersonLine } from '../../utils/formatSchedulePersonLine.js'
@@ -52,7 +53,9 @@ const workingItems = ref([])
 const lineCommentViewerText = ref('')
 const lineCommentViewerVisible = ref(false)
 
-/** 课程预览抽屉 */
+/**
+ * @deprecated 增量 cv：课表已内嵌左栏；保留抽屉状态以免旧入口引用
+ */
 const schedulePreviewVisible = ref(false)
 
 /** 取消申请确认：待标已取消行下标 */
@@ -294,10 +297,22 @@ const schedulePersonLine = computed(() => {
   )
 })
 
-/** 打开课程预览 */
+/**
+ * @deprecated 增量 cv：预览已内嵌左栏，底栏按钮已去掉
+ */
 function openSchedulePreview() {
-  schedulePreviewVisible.value = true
+  schedulePreviewVisible.value = false
 }
+
+/**
+ * 增量 cv：左栏课表底 tip 条目（同源 cs）
+ * @returns {string[]}
+ */
+const resubmitScheduleFooterTipItems = computed(() => {
+  const student = getCurrentStudent()
+  const sid = student?.basicInfo?.studentId
+  return listSchedulePreviewFooterTipItems(sid, t, isZh.value)
+})
 
 /**
  * 父级换课确认后写回某一行
@@ -458,16 +473,50 @@ function confirmSubmitResubmit() {
           </p>
         </div>
 
-        <div class="resubmit-body">
-          <div v-if="liveTermCreditStrip" class="resubmit-credit-strip resubmit-credit-strip--pin">
-            <AddDropTermCreditStrip
-              :strip="liveTermCreditStrip"
-              :term-catch-up-credits="situationCatchUpDisplay"
-              :application-type="application?.type || ''"
-            />
-          </div>
+        <div class="resubmit-body resubmit-body--split">
+          <!-- 增量 cv：左栏内嵌课表预览（方案 B） -->
+          <aside class="resubmit-split__left" aria-label="schedule preview">
+            <div class="resubmit-split__left-scroll">
+              <StudentSchedulePreviewPanel
+                embedded
+                compact
+                :stretch="false"
+                legend-mode="addDropPreview"
+                :title="t('courseRegistration.student.applicationSchedulePreviewTitle')"
+                :schedule="resubmitSchedulePreviewSlots"
+              />
+              <div class="resubmit-schedule-hint" role="note">
+                <p class="resubmit-schedule-hint__tip">
+                  <span class="resubmit-schedule-hint__badge">{{
+                    t('courseRegistration.student.scheduleUntimedTipBadge')
+                  }}</span>
+                  <span class="resubmit-schedule-hint__text">
+                    <template v-if="resubmitScheduleFooterTipItems.length > 1">
+                      <span
+                        v-for="(line, index) in resubmitScheduleFooterTipItems"
+                        :key="'rs-tip-' + index"
+                        class="resubmit-schedule-hint__line"
+                      >
+                        {{ index + 1 }}. {{ line }}
+                      </span>
+                    </template>
+                    <template v-else>{{ resubmitScheduleFooterTipItems[0] || '' }}</template>
+                  </span>
+                </p>
+              </div>
+            </div>
+          </aside>
 
-          <div class="resubmit-body__scroll">
+          <div class="resubmit-split__right">
+            <div v-if="liveTermCreditStrip" class="resubmit-credit-strip resubmit-credit-strip--pin">
+              <AddDropTermCreditStrip
+                :strip="liveTermCreditStrip"
+                :term-catch-up-credits="situationCatchUpDisplay"
+                :application-type="application?.type || ''"
+              />
+            </div>
+
+            <div class="resubmit-body__scroll">
           <div class="lines-table-wrap">
             <table class="lines-table">
               <thead>
@@ -621,16 +670,11 @@ function confirmSubmitResubmit() {
             </div>
           </div>
           </div>
+          </div>
         </div>
 
         <div class="resubmit-footer">
-          <button
-            type="button"
-            class="btn btn-default resubmit-preview-btn"
-            @click="openSchedulePreview"
-          >
-            {{ t('courseRegistration.student.applicationSchedulePreviewButton') }}
-          </button>
+          <!-- 增量 cv：预览已在左栏，底栏仅取消/确认 -->
           <div class="resubmit-footer-actions">
             <button type="button" class="btn btn-default" @click="emit('close')">
               {{ t('common.cancel') }}
@@ -648,7 +692,7 @@ function confirmSubmitResubmit() {
       </div>
     </div>
 
-    <!-- 课程预览：与申请弹窗同源 -->
+    <!-- @deprecated 增量 cv：课表已内嵌左栏；保留抽屉以免旧引用 -->
     <ApplicationDetailDrawer
       :visible="schedulePreviewVisible"
       :title="t('courseRegistration.student.applicationSchedulePreviewTitle')"
@@ -759,8 +803,9 @@ function confirmSubmitResubmit() {
 
 .resubmit-panel {
   /* 增量 ac：加宽对齐审批弹窗 */
-  width: min(1400px, 98vw);
-  max-height: min(90vh, 860px);
+  /* 增量 cw：再加宽，右表列默认可读 */
+  width: min(1920px, calc(100vw - 16px));
+  max-height: min(96vh, 1080px);
   background: #fff;
   border-radius: 10px;
   display: flex;
@@ -796,6 +841,86 @@ function confirmSubmitResubmit() {
   padding: 12px 20px 0;
 }
 
+/* 增量 cv：左右分栏 */
+.resubmit-body--split {
+  flex-direction: row;
+  gap: 0;
+  padding: 12px 16px 0;
+}
+
+.resubmit-split__left {
+  /* 增量 cw：左栏略收，给右表更多宽 */
+  flex: 0 0 36%;
+  max-width: 40%;
+  min-width: 280px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #e5e7eb;
+  padding-right: 12px;
+  margin-right: 12px;
+}
+
+.resubmit-split__left-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.resubmit-split__right {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.resubmit-schedule-hint {
+  flex: 0 0 auto;
+}
+
+.resubmit-schedule-hint__tip {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.resubmit-schedule-hint__badge {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.resubmit-schedule-hint__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.resubmit-schedule-hint__line {
+  display: block;
+}
+
 /* 增量 bd：学分要求上钉，表格区下滚 */
 .resubmit-credit-strip--pin {
   flex-shrink: 0;
@@ -813,14 +938,15 @@ function confirmSubmitResubmit() {
 }
 
 .lines-table-wrap {
-  overflow-x: auto;
+  /* 增量 cw：禁止横滑，列宽由 fixed 表消化 */
+  overflow-x: hidden;
   border: 1px solid #e5e7eb;
   border-radius: 6px;
 }
 
 .lines-table {
   width: 100%;
-  min-width: 1080px;
+  min-width: 0;
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 12px;
@@ -1141,12 +1267,13 @@ function confirmSubmitResubmit() {
 .resubmit-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
   padding: 12px 20px 16px;
   border-top: 1px solid #e5e7eb;
 }
 
+/* @deprecated 增量 cv：底栏预览按钮已去掉 */
 .resubmit-preview-btn {
   flex-shrink: 0;
 }

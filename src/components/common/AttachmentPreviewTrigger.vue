@@ -12,6 +12,11 @@ const props = defineProps({
   showFileIcon: { type: Boolean, default: true },
   /** 在预览（眼）后展示下载图标 */
   showDownload: { type: Boolean, default: false },
+  /**
+   * 增量 cu：透传给预览遮罩的 z-index（默认由 Modal 取 1800）
+   * @type {number|string|null}
+   */
+  overlayZIndex: { type: [Number, String], default: null },
 })
 
 const { t } = useAppI18n()
@@ -82,6 +87,7 @@ function downloadFile() {
       :file-name="fileName"
       :file-meta="fileMeta || { fileName, size: 0 }"
       :local-file="localFile"
+      :overlay-z-index="overlayZIndex"
       @close="closePreview"
     />
   </span>
