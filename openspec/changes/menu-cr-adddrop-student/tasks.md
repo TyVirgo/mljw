@@ -591,3 +591,19 @@
 - [x] 103.1 更新 proposal/design/spec
 - [x] 103.2 重提加宽/左收；右表去横滑
 - [x] 103.3 详情声明勾选样式微调
+
+## 104. 课表预览未确定浅黄（增量 cz）
+
+- [x] 104.1 更新 proposal/design/spec
+- [x] 104.2 slot `hasFee` + 重修强制/加课按费用
+- [x] 104.3 `WeekScheduleGrid` 浅黄底、加课黄虚线、费用/重修红虚线与图例
+
+## 105. 黄/红虚线加强可辨（增量 db）
+
+- [x] 105.1 更新 proposal/design/spec
+- [x] 105.2 共用 `WeekScheduleGrid` 浅黄粗琥珀 vs 浅红粗红（与 register 同步）
+
+## 106. 未确认统一黄底（增量 de）
+
+- [x] 106.1 更新 proposal/design/spec（修订 db 浅红底）
+- [x] 106.2 共用网格黄底+红/琥珀虚线（与 register/approval 同步）

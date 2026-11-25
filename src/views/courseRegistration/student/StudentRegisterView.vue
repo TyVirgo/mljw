@@ -6,6 +6,7 @@ import StudentRegistrationRoundStatusPanel from '../../../components/courseRegis
 import StudentSchedulePreviewPanel from '../../../components/courseRegistration/StudentSchedulePreviewPanel.vue'
 import StudentPendingRoundPreviewPanel from '../../../components/courseRegistration/StudentPendingRoundPreviewPanel.vue'
 import StudentCourseCatalogDrawer from '../../../components/courseRegistration/StudentCourseCatalogDrawer.vue'
+import StudentRegisterCreditMatrix from '../../../components/courseRegistration/StudentRegisterCreditMatrix.vue'
 import CourseCodeSourcePopover from '../../../components/courseRegistration/CourseCodeSourcePopover.vue'
 import ApplicationDetailDrawer from '../../../components/common/ApplicationDetailDrawer.vue'
 import { formatSchedulePersonLine } from '../../../utils/formatSchedulePersonLine.js'
@@ -588,6 +589,21 @@ const CATEGORY_SHORT_KEYS = {
   ordinary: 'courseRegistration.student.meGroup.short.ordinary',
 }
 
+/**
+ * 增量 dh：学分双区表分类列（带展示 label）
+ * @param {object[]} bars
+ * @returns {{ key: string, label: string, current: number, max: number, isStat?: boolean }[]}
+ */
+function mapCreditMatrixCategories(bars) {
+  return (bars || []).map((bar) => ({
+    key: bar.key,
+    label: t(CATEGORY_SHORT_KEYS[bar.key] || bar.labelKey),
+    current: Number(bar.current) || 0,
+    max: Number(bar.max) || 0,
+    isStat: Boolean(bar.isStat),
+  }))
+}
+
 const ROUND_STATUS_LABEL_KEYS = {
   active: 'courseRegistration.student.typeEntry.roundStatusActive',
   ended: 'courseRegistration.student.typeEntry.roundStatusEnded',
@@ -801,6 +817,60 @@ const typeEntryCards = computed(() => {
     }
   })
 })
+
+/**
+ * 入口学分小结卡色类：毕业未满橙、选满绿；学期选满绿、未满默认蓝
+ * @param {{ current?: number, max?: number }|null|undefined} bar 学分条
+ * @param {'term'|'grad'} kind 学期或毕业
+ * @returns {string}
+ */
+function entryCreditCardClass(bar, kind) {
+  const current = Number(bar?.current) || 0
+  const max = Number(bar?.max) || 0
+  if (max <= 0) return ''
+  if (current >= max) return 'cr-r1-credit-card--grad-met'
+  return kind === 'grad' ? 'cr-r1-credit-card--grad-short' : ''
+}
+
+/**
+ * 入口卡学期小结表头 i18n key（对齐轮次顶栏 r1Credit）
+ * @param {'GE'|'ME'} type
+ */
+function entryTermSelectedRequiredLabelKey(type) {
+  return type === 'GE'
+    ? 'courseRegistration.student.r1Credit.termSelectedRequiredGe'
+    : 'courseRegistration.student.r1Credit.termSelectedRequiredMe'
+}
+
+/**
+ * 入口卡毕业小结表头 i18n key（对齐轮次顶栏 r1Credit）
+ * @param {'GE'|'ME'} type
+ */
+function entryGradSelectedRequiredLabelKey(type) {
+  return type === 'GE'
+    ? 'courseRegistration.student.r1Credit.gradSelectedRequiredGe'
+    : 'courseRegistration.student.r1Credit.gradSelectedRequiredMe'
+}
+
+/**
+ * 入口学分胶囊完整文案（供 ellipsis 时 title 悬停）
+ * @param {object|null|undefined} bar 分类学分条
+ * @returns {string}
+ */
+function entryCreditCapsuleTitle(bar) {
+  if (!bar) return ''
+  const name = t(CATEGORY_SHORT_KEYS[bar.key] || bar.labelKey)
+  if (bar.isStat) {
+    return `${name}${t('courseRegistration.student.geDemand.termStatSelected', {
+      credit: bar.current,
+    })}`
+  }
+  const suffix = bar.statLabel
+    ? t('courseRegistration.student.geDemand.selectedRequired')
+    : ''
+  const value = bar.hideMax ? String(bar.current) : `${bar.current}/${bar.max}`
+  return `${name}${suffix} ${value}`.trim()
+}
 
 /**
  * 目录卡切换同类型批次（不进入列表）
@@ -1047,11 +1117,17 @@ const isPreselectRound = computed(
   () => normalizeCartRoundKey(selectedRound.value) === 'preselect',
 )
 
-/** R1 五列含「允许最大」；R2/R3 同列式但隐藏该列 */
+/**
+ * 增量 df（修订 cx）：轮次内 R1 顶栏展示「允许提交最大学分」；入口卡不加此列。
+ * R2/R3 仍不展示。
+ */
 const showR1SubmitMaxColumn = computed(() => isPreselectRound.value)
 
+/**
+ * R1「允许提交最大学分」统计（GE/ME：学期要求 × 2）
+ */
 const r1CreditStats = computed(() => {
-  if (!showR1SubmitMaxColumn.value) {
+  if (!isPreselectRound.value) {
     return { kind: 'ME', termRequired: 0, submitMax: 0, selected: 0 }
   }
   // 依赖本轮名单变化以刷新已选
@@ -1093,13 +1169,18 @@ const r1TermCreditCardClass = computed(() => {
   return current >= max ? 'cr-r1-credit-card--grad-met' : ''
 })
 
+/**
+ * R1 已选是否超过允许提交最大学分（顶栏最大学分卡可用）
+ */
 const r1SubmitOver = computed(
   () => r1CreditStats.value.selected > r1CreditStats.value.submitMax,
 )
 
-/** R1：超 2×帽标红；R2/R3：超学期要求帽标红 */
+/**
+ * 学期学分小结标红：按学期已选/要求帽
+ * （增量 df：最大学分列单独展示；小结仍按学期要求帽标红）
+ */
 const termCreditValueOver = computed(() => {
-  if (showR1SubmitMaxColumn.value) return r1SubmitOver.value
   const cur = Number(r1TermTotalBar.value.current) || 0
   const max = Number(r1TermTotalBar.value.max) || 0
   return max > 0 && cur > max
@@ -1373,64 +1454,19 @@ function confirmRegisterSubmit() {
             <div>
               <dt>{{ t('courseRegistration.student.typeEntry.creditRequirements') }}</dt>
               <dd>
-                <!-- 增量：学期学分行在上、毕业学分行在下（grid 按 DOM 顺序分行） -->
-                <div class="cr-type-entry-credit-block">
-                  <span
-                    class="cr-credit-capsule cr-credit-matrix-total"
-                    :class="card.creditBar.tone || creditCapsuleTone(card.creditBar)"
-                  >
-                    {{ t(card.creditBar.labelKey) }}
-                    {{ card.creditBar.current }}/{{ card.creditBar.max }}
-                  </span>
-                  <span class="cr-list-context-sep" aria-hidden="true">{{
-                    card.categoryBars?.length ? '|' : ''
-                  }}</span>
-                  <span
-                    v-for="bar in card.categoryBars || []"
-                    :key="`term-${bar.key}`"
-                    class="cr-credit-capsule"
-                    :class="bar.tone || creditCapsuleTone(bar)"
-                  >
-                    <template v-if="bar.isStat">
-                      {{ t(CATEGORY_SHORT_KEYS[bar.key] || bar.labelKey) }}{{
-                        t('courseRegistration.student.geDemand.termStatSelected', {
-                          credit: bar.current,
-                        })
-                      }}
-                    </template>
-                    <template v-else>
-                      {{ t(CATEGORY_SHORT_KEYS[bar.key] || bar.labelKey) }}{{
-                        bar.statLabel
-                          ? t('courseRegistration.student.geDemand.selectedRequired')
-                          : ''
-                      }}
-                      {{ bar.hideMax ? bar.current : `${bar.current}/${bar.max}` }}
-                    </template>
-                  </span>
-                  <span
-                    class="cr-credit-capsule cr-credit-matrix-total"
-                    :class="card.graduationCreditBar.tone || creditCapsuleTone(card.graduationCreditBar)"
-                  >
-                    {{ t(card.graduationCreditBar.labelKey) }}
-                    {{ card.graduationCreditBar.current }}/{{ card.graduationCreditBar.max }}
-                  </span>
-                  <span class="cr-list-context-sep" aria-hidden="true">{{
-                    card.graduationCategoryBars?.length ? '|' : ''
-                  }}</span>
-                  <span
-                    v-for="bar in card.graduationCategoryBars || []"
-                    :key="`grad-${bar.key}`"
-                    class="cr-credit-capsule"
-                    :class="bar.tone || creditCapsuleTone(bar)"
-                  >
-                    {{ t(CATEGORY_SHORT_KEYS[bar.key] || bar.labelKey) }}{{
-                      bar.statLabel
-                        ? t('courseRegistration.student.geDemand.selectedRequired')
-                        : ''
-                    }}
-                    {{ bar.current }}/{{ bar.max }}
-                  </span>
-                </div>
+                <!--
+                  增量 dh/dk/dl：图示1双区表；入口与选课批次同宽、无最大学分列。
+                  @deprecated 增量 cx 四段卡片条已由 StudentRegisterCreditMatrix 替代。
+                -->
+                <StudentRegisterCreditMatrix
+                  variant="entry"
+                  :credit-type="card.type"
+                  :term-total="card.creditBar"
+                  :grad-total="card.graduationCreditBar"
+                  :term-categories="mapCreditMatrixCategories(card.categoryBars)"
+                  :grad-categories="mapCreditMatrixCategories(card.graduationCategoryBars)"
+                  :show-submit-max="false"
+                />
               </dd>
             </div>
             <div v-if="card.batchOptions.length">
@@ -1693,84 +1729,23 @@ function confirmRegisterSubmit() {
               {{ message }}
             </p>
           </div>
-          <div
-            class="cr-r1-credit-panel"
-            aria-label="round credit progress"
-          >
-            <div class="cr-r1-credit-card" :class="r1TermCreditCardClass">
-              <div class="cr-r1-credit-card-label">{{ t(r1TermSelectedRequiredLabelKey) }}</div>
-              <div
-                class="cr-r1-credit-card-value"
-                :class="{ 'is-over': termCreditValueOver }"
-              >
-                {{ r1TermTotalBar.current }}/{{ r1TermTotalBar.max }}
-              </div>
-            </div>
-            <div v-if="showR1SubmitMaxColumn" class="cr-r1-credit-card">
-              <div class="cr-r1-credit-card-label">
-                {{ t('courseRegistration.student.r1Credit.submitMax') }}
-              </div>
-              <div class="cr-r1-credit-card-value">{{ r1CreditStats.submitMax }}</div>
-            </div>
-            <div class="cr-r1-credit-card cr-r1-credit-card--capsules">
-              <div class="cr-r1-capsule-grid">
-                <span
-                  v-for="bar in termCategoryBars"
-                  :key="`r1-term-${bar.key}`"
-                  class="cr-credit-capsule"
-                  :class="bar.tone || creditCapsuleTone(bar)"
-                >
-                  <template v-if="bar.isStat">
-                    {{ t(CATEGORY_SHORT_KEYS[bar.key] || bar.labelKey) }}{{
-                      t('courseRegistration.student.geDemand.termStatSelected', {
-                        credit: bar.current,
-                      })
-                    }}
-                  </template>
-                  <template v-else>
-                    {{ t(CATEGORY_SHORT_KEYS[bar.key] || bar.labelKey) }}{{
-                      bar.statLabel
-                        ? t('courseRegistration.student.geDemand.selectedRequired')
-                        : ''
-                    }}
-                    {{ bar.hideMax ? bar.current : `${bar.current}/${bar.max}` }}
-                  </template>
-                </span>
-              </div>
-            </div>
-            <div class="cr-r1-credit-card" :class="r1GradCreditCardClass">
-              <div class="cr-r1-credit-card-label">{{ t(r1GradSelectedRequiredLabelKey) }}</div>
-              <div class="cr-r1-credit-card-value">
-                {{ r1GradTotalBar.current }}/{{ r1GradTotalBar.max }}
-              </div>
-            </div>
-            <div
-              class="cr-r1-credit-card cr-r1-credit-card--capsules"
-              :title="
-                batchTypeTab === 'ME'
-                  ? t('courseRegistration.student.graduationGe.tipCumulative', {
-                      detail: graduationGeTip,
-                    })
-                  : undefined
-              "
-            >
-              <div class="cr-r1-capsule-grid">
-                <span
-                  v-for="bar in graduationCategoryBars"
-                  :key="`r1-grad-${bar.key}`"
-                  class="cr-credit-capsule"
-                  :class="bar.tone || creditCapsuleTone(bar)"
-                >
-                  {{ t(CATEGORY_SHORT_KEYS[bar.key] || bar.labelKey) }}{{
-                    bar.statLabel
-                      ? t('courseRegistration.student.geDemand.selectedRequired')
-                      : ''
-                  }}
-                  {{ bar.current }}/{{ bar.max }}
-                </span>
-              </div>
-            </div>
-          </div>
+          <!--
+            增量 dh/di/dk/dl：轮次子页双区表；列更松、随内容变宽靠右；
+            R1 末分类右侧加允许提交最大学分。不必与入口同宽。
+            @deprecated 增量 cx–dg 卡片条由 StudentRegisterCreditMatrix 替代；
+            dj 的 collapsible 已弃用不再传入。
+          -->
+          <StudentRegisterCreditMatrix
+            class="cr-round-credit-matrix"
+            variant="round"
+            :credit-type="batchTypeTab"
+            :term-total="r1TermTotalBar"
+            :grad-total="r1GradTotalBar"
+            :term-categories="mapCreditMatrixCategories(termCategoryBars)"
+            :grad-categories="mapCreditMatrixCategories(graduationCategoryBars)"
+            :show-submit-max="showR1SubmitMaxColumn"
+            :submit-max="r1CreditStats.submitMax"
+          />
         </div>
         </div>
 
@@ -2571,8 +2546,12 @@ function confirmRegisterSubmit() {
   font-variant-numeric: tabular-nums;
 }
 
-.cr-list-context-progress.cr-credit-matrix,
-.cr-credit-matrix {
+/*
+ * @deprecated 增量 dm：裸 `.cr-credit-matrix { display:grid }` 会污染
+ * StudentRegisterCreditMatrix 双区表根节点（空条+横滑），已收窄为旧胶囊上下文。
+ * 仅保留 `.cr-list-context-progress.cr-credit-matrix` 以免残留引用无样式。
+ */
+.cr-list-context-progress.cr-credit-matrix {
   display: grid;
   /* 总分 | 分隔 | 4 明细 — 毕业/学期各占一行 */
   grid-template-columns: max-content auto repeat(4, max-content);
@@ -2581,7 +2560,7 @@ function confirmRegisterSubmit() {
 }
 
 .cr-list-context-progress .cr-credit-capsule,
-.cr-credit-matrix .cr-credit-capsule {
+.cr-list-context-progress.cr-credit-matrix .cr-credit-capsule {
   padding: 2px 6px;
   font-size: 11px;
   line-height: 1.25;
@@ -2602,6 +2581,10 @@ function confirmRegisterSubmit() {
   justify-self: center;
 }
 
+/*
+ * @deprecated 增量 cx：入口学分改用 .cr-type-entry-credit-panel（R1 四段）；
+ * 保留旧 grid 样式以免其它引用断裂。
+ */
 .cr-type-entry-credit-block {
   display: grid;
   /* 总分 | 分隔 | 4 明细 — 毕业/学期共两行左对齐，列宽共享 */
@@ -2610,6 +2593,58 @@ function confirmRegisterSubmit() {
   align-items: center;
   justify-content: start;
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * 增量 cx/cy：入口卡内 R1 四段铺满、左对齐；
+ * cy：无横滑，小结列随内容、胶囊列吃剩余并可收缩；字号略缩仍可读。
+ */
+.cr-type-entry-credit-panel.cr-r1-credit-panel {
+  margin-left: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
+  overflow-x: hidden;
+}
+
+.cr-type-entry-credit-panel .cr-r1-credit-card {
+  width: auto;
+  min-width: 0;
+}
+
+.cr-type-entry-credit-panel .cr-r1-credit-card-label {
+  padding: 3px 6px;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.cr-type-entry-credit-panel .cr-r1-credit-card-value {
+  padding: 4px 8px;
+  font-size: 13px;
+  line-height: 1.15;
+}
+
+.cr-type-entry-credit-panel .cr-r1-capsule-grid {
+  width: 100%;
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2px 4px;
+  padding: 3px 5px;
+  justify-content: stretch;
+}
+
+.cr-type-entry-credit-panel .cr-r1-capsule-grid .cr-credit-capsule {
+  width: 100%;
+  max-width: 100%;
+  justify-content: center;
+  padding: 1px 4px;
+  font-size: 10px;
+  line-height: 1.2;
+  /* 极窄时省略，避免撑破出横滑；完整文案靠 title 悬停可读时可再补 */
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cr-type-entry-credit-block .cr-credit-capsule {
@@ -3062,11 +3097,19 @@ function confirmRegisterSubmit() {
   }
 }
 
-/* R1 五列：内容定宽右对齐 */
+/* R1 五列：内容定宽右对齐（增量 dh 后卡片条少用，保留兼容） */
 .cr-r1-credit-panel {
   flex: 0 0 auto;
   width: max-content;
   margin-left: auto;
+}
+
+/* 增量 dh/dk/dl：轮次顶栏双区表靠右；列更松、随内容变宽，不强制与入口同宽 */
+.cr-round-credit-matrix {
+  flex: 0 0 auto;
+  margin-left: auto;
+  width: max-content;
+  max-width: min(100%, 1100px);
 }
 
 .btn-sm {

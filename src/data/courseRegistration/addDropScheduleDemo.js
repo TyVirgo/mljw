@@ -232,10 +232,18 @@ function resolveDemoDropReason(app) {
 
 /**
  * 按「重修全额 + 加课毕业超出」重建费用；不再用学期帽伪造单行
+ * 增量 dj：adr-hist-01 保留种子 feeEstimate（计划重算会把加课 GE 算成 0）
  * @param {object} app
  * @returns {{ feeEstimate: object, billableCredits: number }}
  */
 function rebuildDemoFeeEstimate(app) {
+  // 增量 dj：hist-01 六行账单 demo 依赖种子 2 加课 + 2 重修，禁止计划重算覆盖
+  if (app?.id === 'adr-hist-01' && app?.feeEstimate?.items?.length) {
+    return {
+      feeEstimate: app.feeEstimate,
+      billableCredits: Math.max(0, Number(app.feeEstimate.billableCredits) || 0),
+    }
+  }
   const hasBillLines = (app?.items || []).some(
     (i) => i?.action === 'Add' || i?.action === 'Retake',
   )

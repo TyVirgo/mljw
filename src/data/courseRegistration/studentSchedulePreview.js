@@ -95,6 +95,7 @@ export function isEarlierRoundConfirmedForSchedule(course, currentRound) {
  *   kind?: string,
  *   stroke?: string,
  *   applicationOp?: 'add'|'drop'|'retake'|'',
+ *   hasFee?: boolean,
  * }} [meta]
  */
 export function parseTimeToScheduleSlot(time, course = {}, meta = {}) {
@@ -106,6 +107,12 @@ export function parseTimeToScheduleSlot(time, course = {}, meta = {}) {
   const preview = Boolean(meta.preview) || layer === 'preview'
   const roundKey = course.roundKey || meta.roundKey || ''
   const applicationOp = String(meta.applicationOp || '').trim().toLowerCase()
+  // 增量 cz：重修一律有费用；加课等可由 meta/行字段传入
+  const hasFee =
+    Boolean(meta.hasFee) ||
+    applicationOp === 'retake' ||
+    Number(course.fee ?? course.feeAmount ?? course.amount ?? 0) > 0 ||
+    Number(course.billableCredits ?? 0) > 0
   return {
     day: match[1],
     start: Number(match[2]),
@@ -126,13 +133,15 @@ export function parseTimeToScheduleSlot(time, course = {}, meta = {}) {
     /** solid=已确认/必修；dashed=本轮选择或本单变更 */
     stroke: meta.stroke || (preview ? 'dashed' : 'solid'),
     kind: meta.kind || layer,
-    // 加退预览：虚线仍保留 required/elective 填充，不强制改成 preview 层
+    // 加退预览：虚线仍保留 required/elective 层标记；视觉未确定统一浅黄见 WeekScheduleGrid cz
     layer: preview && !applicationOp ? 'preview' : layer,
     /** 本单操作：add | drop | retake；仅虚线分色用 */
     applicationOp:
       applicationOp === 'add' || applicationOp === 'drop' || applicationOp === 'retake'
         ? applicationOp
         : '',
+    /** 增量 cz：涉及费用 → 红虚线（重修强制 true） */
+    hasFee,
   }
 }
 
@@ -144,6 +153,7 @@ export function parseTimeToScheduleSlot(time, course = {}, meta = {}) {
  *   kind?: string,
  *   stroke?: string,
  *   applicationOp?: 'add'|'drop'|'retake'|'',
+ *   hasFee?: boolean,
  * }} [meta]
  */
 export function coursesToScheduleSlots(courses = [], meta = {}) {

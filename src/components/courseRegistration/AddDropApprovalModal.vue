@@ -462,8 +462,8 @@ function itemCourseName(item) {
 }
 
 /**
- * 审批明细「课程类型」：统一类别
- * @param {object|null|undefined} item
+ * 审批明细统一课程类别文案（右表「课程类型」/ 左表「课程类别」同源）
+ * @param {object|null|undefined} item 申请行
  */
 function itemCourseTypeLabel(item) {
   return formatUnifiedCourseCategoryFromLine(item, t, {
@@ -1152,7 +1152,7 @@ function seatCapacityTone(item) {
         <div class="modal-body">
           <p v-if="batchHint" class="batch-hint">{{ batchHint }}</p>
 
-          <!-- 增量 cl：左=课表+只读六列；右=学分条+批量+图示2全列审批表 -->
+          <!-- 增量 cl/cx：左=只读七列课程信息+课表+tip；右=学分条+批量+图示2全列审批表 -->
           <div
             v-if="showLineOps"
             ref="splitRootRef"
@@ -1165,9 +1165,42 @@ function seatCapacityTone(item) {
               :style="{ width: `${leftWidthPercent}%` }"
             >
               <div class="approval-split__left-scroll">
-                <!-- 增量 ch/cl：课表置左顶（标题 + compact 密度） -->
+                <!-- 增量 cx：课程信息置顶；课表+tip 在下（tip 仍贴课表） -->
+                <div class="approval-split__course-info">
+                  <div class="lines-table-wrap lines-table-wrap--left-info">
+                    <table class="lines-table lines-table--left-info">
+                      <thead>
+                        <tr>
+                          <th class="col-index">{{ t('common.serialNo') }}</th>
+                          <th class="col-code">{{ t('courseRegistration.courses.code') }}</th>
+                          <th class="col-name">{{ t('courseRegistration.courses.name') }}</th>
+                          <th class="col-credits">{{ t('courseRegistration.courses.credits') }}</th>
+                          <th class="col-group">{{ t('courseRegistration.student.fieldGroupNo') }}</th>
+                          <th class="col-study-mode">{{ t('courseRegistration.student.retakeStudyMode') }}</th>
+                          <!-- 增量 cx：末列课程类别（与统一类别格式化同源） -->
+                          <th class="col-course-category">{{ t('courseRegistration.courses.category') }}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr v-for="(item, idx) in summaryItems" :key="'left-' + itemKey(item, idx)">
+                          <td class="col-index">{{ idx + 1 }}</td>
+                          <td class="col-code" :title="item.courseCode || ''">{{ item.courseCode || '—' }}</td>
+                          <td class="col-name" :title="itemCourseName(item)">{{ itemCourseName(item) }}</td>
+                          <td class="col-credits">{{ item.credits ?? '—' }}</td>
+                          <td class="col-group" :title="sectionLabel(item)">{{ sectionLabel(item) }}</td>
+                          <td class="col-study-mode" :title="itemStudyModeLabel(item)">
+                            {{ itemStudyModeLabel(item) }}
+                          </td>
+                          <td class="col-course-category" :title="itemCourseTypeLabel(item)">
+                            {{ itemCourseTypeLabel(item) }}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <!-- 增量 ch/cl/cx：课表在课程信息之下（标题 + compact；stretch=false） -->
                 <div class="approval-split__schedule">
-                  <!-- 增量 cr：stretch=false 自然高度，无课表体内竖滑 -->
                   <StudentSchedulePreviewPanel
                     embedded
                     compact
@@ -1177,7 +1210,7 @@ function seatCapacityTone(item) {
                     :schedule="approvalSchedulePreviewSlots"
                   />
                 </div>
-                <!-- 增量 cs：同一「提示」框；有两条则 1./2. -->
+                <!-- 增量 cs：同一「提示」框；有两条则 1./2.；贴课表下方 -->
                 <div class="approval-split__schedule-hint-stack" role="note">
                   <p class="approval-split__schedule-hint">
                     <span class="approval-split__schedule-badge">{{
@@ -1196,35 +1229,6 @@ function seatCapacityTone(item) {
                       <template v-else>{{ approvalScheduleFooterTipItems[0] || '' }}</template>
                     </span>
                   </p>
-                </div>
-                <!-- 增量 cl：左下只读课程信息六列（无勾选/操作） -->
-                <div class="approval-split__course-info">
-                  <div class="lines-table-wrap lines-table-wrap--left-info">
-                    <table class="lines-table lines-table--left-info">
-                      <thead>
-                        <tr>
-                          <th class="col-index">{{ t('common.serialNo') }}</th>
-                          <th class="col-code">{{ t('courseRegistration.courses.code') }}</th>
-                          <th class="col-name">{{ t('courseRegistration.courses.name') }}</th>
-                          <th class="col-credits">{{ t('courseRegistration.courses.credits') }}</th>
-                          <th class="col-group">{{ t('courseRegistration.student.fieldGroupNo') }}</th>
-                          <th class="col-study-mode">{{ t('courseRegistration.student.retakeStudyMode') }}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr v-for="(item, idx) in summaryItems" :key="'left-' + itemKey(item, idx)">
-                          <td class="col-index">{{ idx + 1 }}</td>
-                          <td class="col-code" :title="item.courseCode || ''">{{ item.courseCode || '—' }}</td>
-                          <td class="col-name" :title="itemCourseName(item)">{{ itemCourseName(item) }}</td>
-                          <td class="col-credits">{{ item.credits ?? '—' }}</td>
-                          <td class="col-group" :title="sectionLabel(item)">{{ sectionLabel(item) }}</td>
-                          <td class="col-study-mode" :title="itemStudyModeLabel(item)">
-                            {{ itemStudyModeLabel(item) }}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
                 </div>
               </div>
             </aside>
@@ -1860,8 +1864,8 @@ function seatCapacityTone(item) {
 }
 
 /*
- * 增量 cr（修订 ch/cl）：课表自然高度，不占满剩余空间、无体内竖滑；
- * 课程信息表随之下移，竖滚仅 left-scroll。
+ * 增量 cr（修订 ch/cl/cx）：课表自然高度，不占满剩余空间、无体内竖滑；
+ * 增量 cx 后课表在课程信息之下，竖滚仅 left-scroll。
  */
 .approval-split__schedule {
   flex: 0 0 auto;
@@ -1870,7 +1874,7 @@ function seatCapacityTone(item) {
   flex-direction: column;
 }
 
-/* 增量 cl：左下只读课程信息六列 */
+/* 增量 cl/cx：左栏置顶只读课程信息（七列含课程类别） */
 .approval-split__course-info {
   flex: 0 0 auto;
   min-width: 0;
@@ -2508,11 +2512,13 @@ function seatCapacityTone(item) {
 }
 
 /*
- * 增量 cn：左下六列表样式必须在 .lines-table / .col-* 通用规则之后，
+ * 增量 cn/cx：左栏课程信息表（七列含课程类别）样式须在通用规则之后，
  * 双 class 盖过 min-width:1100 与各列 min-width，禁止横滑
  */
 .lines-table-wrap.lines-table-wrap--left-info {
-  margin-top: 4px;
+  /* 增量 cx：信息表在课表之上，去掉原「在 tip 下」的上边距依赖 */
+  margin-top: 0;
+  margin-bottom: 8px;
   overflow-x: hidden;
 }
 
@@ -2532,36 +2538,43 @@ function seatCapacityTone(item) {
 }
 
 .lines-table.lines-table--left-info .col-index {
-  width: 2.6em;
+  width: 2.4em;
   min-width: 0;
 }
 
 .lines-table.lines-table--left-info .col-code {
-  width: 16%;
+  width: 12%;
   min-width: 0;
 }
 
 .lines-table.lines-table--left-info .col-name {
-  width: 26%;
+  width: 22%;
   min-width: 0;
   max-width: none;
 }
 
 .lines-table.lines-table--left-info .col-credits {
-  width: 2.8em;
+  width: 2.6em;
   min-width: 0;
   text-align: center;
 }
 
 .lines-table.lines-table--left-info .col-group {
-  width: 20%;
+  width: 16%;
   min-width: 0;
   max-width: none;
 }
 
 .lines-table.lines-table--left-info .col-study-mode {
-  width: 24%;
+  width: 16%;
   min-width: 0;
+}
+
+/* 增量 cx：左表末列「课程类别」 */
+.lines-table.lines-table--left-info .col-course-category {
+  width: 14%;
+  min-width: 0;
+  text-align: center;
 }
 
 .radio-group.line-op-radios {

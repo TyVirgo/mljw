@@ -2145,13 +2145,43 @@ export default {
       paymentRemainingM: '{d}d {h}h {m}m',
       billDetail: 'Bill details',
       billDetailTitle: 'Student fee bill details',
+      /** Increment df: merged finance columns */
+      billNo: 'Bill No.',
+      invoiceNo: 'E-Invoice No.',
+      billTerm: 'Semester',
+      billDueDate: 'Due date',
+      billAmount: 'Bill amount (RMB)',
+      billWaiver: 'Waiver / aid (RMB)',
+      billBalanceOffset: 'Balance offset (RMB)',
+      billPayable: 'Payable (RMB)',
+      billPaidAmount: 'Paid (RMB)',
+      billUnpaidAmount: 'Amount due (RMB)',
+      billLineStatus: 'Bill status',
+      billLineStatusUnpaid: 'Unpaid',
+      billLineStatusPaid: 'Paid',
+      /** Increment dh: refund applied to offset add/retake */
+      billLineStatusOffset: 'Offset',
+      billLineStatusLocked: 'Closed',
+      billLineStatusNone: '—',
       billUnpaidTotal: 'Unpaid total',
       billPaidTotal: 'Paid total',
       billUnpaidTotalPlain: 'Unpaid total: {payable}',
       billUnpaidTotalWithSst:
         'Unpaid total: course fee {fee}, SST {sst}, amount due {payable}',
+      /** Increment di: includes refund total; payable already nets refund */
+      billUnpaidTotalWithRefund:
+        'Unpaid total: course fee {fee}, refund {refund}, SST {sst}, amount due {payable}',
       billPaidTotalPlain: 'Paid total: {payable}',
       billPaidTotalWithSst: 'Paid total: course fee {fee}, SST {sst}, amount due {payable}',
+      /** Increment dc: close payment window for one course */
+      billCloseImmediately: 'Close now',
+      /** Increment dd: confirm before closing payment window */
+      billCloseImmediatelyConfirm:
+        'Close the payment window for {code} now? The course will be treated as overdue (demo).',
+      /** Increment dc/dd: refund tag only for paid current-term retake drops */
+      refundTag: 'Refund',
+      /** Increment dc: empty bill lines */
+      billLinesEmpty: 'No bill detail courses',
       /** List action short label */
       sendPaymentRemind: 'Send email',
       paymentRemindModalTitle: 'Edit payment reminder',
@@ -2179,6 +2209,8 @@ export default {
       regenOrderTitle: 'Extend payment due',
       regenOrderHint:
         'Payment is overdue. Choose a new due time for all unpaid courses under this application (demo; same idea as whitelist reopen).',
+      /** Increment dc: per-course extend hint */
+      regenOrderHintLine: 'Choose a new payment due time for this course (demo).',
       regenOldDue: 'Previous due',
       regenNewDue: 'New payment due',
       regenConfirm: 'Confirm extension',
@@ -4080,9 +4112,9 @@ export default {
       /** Increment ag: disclaimer on application course-preview drawer footer (left) */
       applicationSchedulePreviewFooterHint:
         'This preview shows the expected result of this application only; the actual timetable follows the approval outcome.',
-      scheduleLegendAppAdd: 'Add Application (dashed)',
+      scheduleLegendAppAdd: 'Add Application (yellow dashed)',
       scheduleLegendAppDrop: 'Drop Application (dashed)',
-      scheduleLegendAppRetake: 'Retake Application (dashed)',
+      scheduleLegendAppRetake: 'Retake Application (red dashed)',
       /** @deprecated aw: add/drop My Schedule drawer no longer shows this; keep empty */
       schedulePreviewAddDropHint: '',
       schedulePreviewPreselectHint:
@@ -4141,6 +4173,21 @@ export default {
         gradSelectedRequiredGe: 'GE Graduation Credits Selected/Required',
         submitMax: 'Max Credits Allowed to Submit',
         selected: 'Credits Chosen',
+      },
+      /** Increment dh: dual-zone credit matrix headers (figure 1) */
+      creditMatrix: {
+        termHeaderGe: 'GE Term Requirement (Selected / Required)',
+        termHeaderMe: 'ME Term Requirement (Selected / Required)',
+        gradHeaderGe: 'GE Graduation Requirement (Selected + Cumulative / Minimum)',
+        gradHeaderMe: 'ME Graduation Requirement (Selected + Cumulative / Minimum)',
+        /**
+         * @deprecated Increment dk: collapse removed; keys kept for legacy refs
+         */
+        expand: 'Expand',
+        /**
+         * @deprecated Increment dk: collapse removed; keys kept for legacy refs
+         */
+        collapse: 'Collapse',
       },
       meR1Credit: {
         termRequired: 'ME Term Credit Requirement',

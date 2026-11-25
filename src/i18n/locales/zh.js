@@ -2094,13 +2094,43 @@ export default {
       paymentRemainingM: '{d}天{h}小时{m}分钟',
       billDetail: '账单明细',
       billDetailTitle: '学生缴费账单明细',
+      /** 增量 df：财务合并列 */
+      billNo: '账单编号',
+      invoiceNo: '电子发票号',
+      billTerm: '学期',
+      billDueDate: '到期日',
+      billAmount: '账单金额 (RMB)',
+      billWaiver: '减免 / 奖助 (RMB)',
+      billBalanceOffset: '账户余额抵扣 (RMB)',
+      billPayable: '应付金额 (RMB)',
+      billPaidAmount: '已支付金额 (RMB)',
+      billUnpaidAmount: '待支付金额 (RMB)',
+      billLineStatus: '账单状态',
+      billLineStatusUnpaid: '待付款',
+      billLineStatusPaid: '已付款',
+      /** 增量 dh：退费已抵扣加课/重修 */
+      billLineStatusOffset: '已抵扣',
+      billLineStatusLocked: '已关闭',
+      billLineStatusNone: '—',
       billUnpaidTotal: '待缴合计',
       billPaidTotal: '已缴合计',
       billUnpaidTotalPlain: '待缴合计：{payable}',
       billUnpaidTotalWithSst: '待缴合计：课程合计 {fee}，SST合计 {sst}，应付合计 {payable}',
+      /** 增量 di：含退费合计；应付已扣退费 */
+      billUnpaidTotalWithRefund:
+        '待缴合计：课程合计 {fee}，退费合计 {refund}，SST合计 {sst}，应付合计 {payable}',
       billPaidTotalPlain: '已缴合计：{payable}',
       billPaidTotalWithSst: '已缴合计：课程合计 {fee}，SST合计 {sst}，应付合计 {payable}',
       paymentRemainingPaid: '已缴费',
+      /** 增量 dc：课行立即关闭缴费窗 */
+      billCloseImmediately: '立即关闭',
+      /** 增量 dd：立即关闭确认（对齐终止申请 window.confirm） */
+      billCloseImmediatelyConfirm:
+        '确认立即关闭 {code} 的缴费窗口？关闭后该课将视为已超时（演示）。',
+      /** 增量 dc：退费行标签（费用列正数旁）；dd：仅已缴本学期重修退课 */
+      refundTag: '退费',
+      /** 增量 dc：账单明细表无行 */
+      billLinesEmpty: '暂无账单明细课程',
       /** 列表操作短文案（完整语义见邮件提醒流程） */
       sendPaymentRemind: '发送邮件',
       paymentRemindModalTitle: '编辑缴费催缴邮件',
@@ -2124,6 +2154,8 @@ export default {
       regenOrderTitle: '缴费时间延期',
       regenOrderHint:
         '缴费已逾期。请选择新的缴费截止时间；将为本申请下全部未缴课程统一延期（演示，对齐白名单再次开放）。',
+      /** 增量 dc：单课延期说明 */
+      regenOrderHintLine: '请为该门课程选择新的缴费截止时间（演示）。',
       regenOldDue: '原缴费截止',
       regenNewDue: '新缴费截止',
       regenConfirm: '确认延期',
@@ -3967,9 +3999,9 @@ export default {
       /** 增量 ag：申请课程预览抽屉底栏左侧免责提示 */
       applicationSchedulePreviewFooterHint:
         '课程预览仅为此次申请操作的预期结果，真实课程安排以审批结果为准',
-      scheduleLegendAppAdd: '加课申请（虚线）',
+      scheduleLegendAppAdd: '加课申请（黄虚线）',
       scheduleLegendAppDrop: '退课申请（虚线）',
-      scheduleLegendAppRetake: '重修申请（虚线）',
+      scheduleLegendAppRetake: '重修申请（红虚线）',
       /** @deprecated 增量 aw：加退课「我的课表」抽屉已不再展示；保留空串避免旧引用冒出长文案 */
       schedulePreviewAddDropHint: '',
       schedulePreviewPreselectHint: '选课前/第一轮：必修 + 本轮选择（虚线）；已确认选修自第二轮起展示。',
@@ -4024,6 +4056,21 @@ export default {
         gradSelectedRequiredGe: 'GE毕业学分 已选/要求',
         submitMax: '允许提交最大学分',
         selected: '已选学分',
+      },
+      /** 增量 dh：双区学分表大表头（图示1） */
+      creditMatrix: {
+        termHeaderGe: 'GE 本学期要求(已选学分/要求学分)',
+        termHeaderMe: 'ME 本学期要求(已选学分/要求学分)',
+        gradHeaderGe: 'GE 毕业要求(已选学分 + 累计学分/最低要求学分)',
+        gradHeaderMe: 'ME 毕业要求(已选学分 + 累计学分/最低要求学分)',
+        /**
+         * @deprecated 增量 dk：收放已取消，文案保留以免旧引用断裂
+         */
+        expand: '展开',
+        /**
+         * @deprecated 增量 dk：收放已取消，文案保留以免旧引用断裂
+         */
+        collapse: '收起',
       },
       meR1Credit: {
         termRequired: 'ME学期学分要求',

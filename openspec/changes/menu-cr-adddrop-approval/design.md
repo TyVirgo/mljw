@@ -93,3 +93,15 @@
 76. **右栏图示1上钉（增量 ct）：** `approval-credit-strip` 移出 `approval-split__right-scroll`，加 `--pin`（对齐重提 `resubmit-credit-strip--pin`）；scroll 内仅批量钮+课程表+附件/意见。恢复分栏后丢失的「上钉下滚」，不用 body sticky。
 77. **附件预览盖过审批（增量 cu）：** 根因：预览 `z-index:1100` < 审批 `1400`。`AttachmentPreviewModal` 默认抬至 `1800`（高于审批/行意见/确认框常用档），可选 `overlayZIndex`；`AttachmentPreviewTrigger` 透传。重提等宿主弹窗一并受益。
 78. **待缴明细常显缴费延期（增量 cw）：** `canRegeneratePaymentOrder` 去掉「已逾期」门槛；已通过/部分通过且 `billStatus=pending` 即可在账单明细底栏显示「缴费延期」（含新生成未逾期单）。
+79. **左栏课程信息置顶 + 课程类别（增量 cx）：** `approval-split__left-scroll` DOM 顺序改为：课程信息表 → 课表 → tip（tip 仍跟课表）。左表在修读方式后追加「课程类别」列，表头 `courseRegistration.courses.category`，单元格复用已有 `itemCourseTypeLabel`（与右表课程类型列同源格式化，仅表头用「课程类别」）。列宽百分比微调仍禁止横滑。
+80. **预览未确定浅黄（增量 cz）：** 对齐 student cz；审批左栏/`addDropPreview` 共用网格样式，无需审批侧单独配色。
+81. **黄/红虚线加强（增量 db）：** 对齐 student/register db；共用 `WeekScheduleGrid`，审批无单独样式。
+82. **账单明细行级截止与退费（增量 dc）：** `AddDropBillDetailDrawer` 页眉仅学生+申请单号；单表「账单明细」含加课/重修收费行与退课退费行；列含申请类型、缴费剩余时间、操作（立即关闭/缴费延期）。去掉已缴费节与底栏按钮。行级 `billLinePaymentDueAt` 覆盖；`extendBillLinePaymentDue` / `closeBillLinePaymentWindow`；延期弹窗可带单课上下文。退费行 `isRefund`：费用列正数 +「退费」标签。整单 `regenerateApplicationPaymentOrder` 标弃用说明，改由行级入口优先。
+83. **立即关闭确认 + 退费窄口径（增量 dd）：** 点「立即关闭」先 `window.confirm`（文案含课号），确认后再 `closeBillLinePaymentWindow`。`isRefund` 仅当退课对象为**当前学期已缴重修**；未缴退课行 `hideFee`，费用列「—」、无退费标签，仍入账单明细表。demo：hist-01 保留已缴重修退费行 + 一条未缴退课对比行。
+84. **账单明细合并财务列（增量 df）：** `enrichBillLineFinanceFields` 为课行补 `billNo`/`invoiceNo`/学期/`dueAt`/金额拆分/`lineBillStatus`（demo 可推导）。`AddDropBillDetailDrawer` 列序：申请类型→课号→课名→课程类型→应收学分→账单编号→电子发票号→学期→到期日→账单金额→减免/奖助→余额抵扣→应付→已支付→待支付→账单状态→缴费剩余时间→操作。去掉原「费用」列（由金额组替代）；不加「费用项」。面板 `min(1360px,96vw)`；表头可换行；操作列 sticky right。退费标签挂在账单金额旁；`hideFee` 时金额列「—」。
+85. **账单明细无横滑再加宽（增量 dg，修订 df）：** 面板改为 `min(1760px, 98vw)`；`.bill-table-wrap` 去掉横滑（`overflow-x: hidden`）；表 `width:100%` + `table-layout:fixed`；th/td 允许换行，去掉 `width:max-content` 撑破。操作列仍 sticky。
+86. **账单 demo 六行 + 退费抵扣（增量 dh）：** `adr-hist-01` 的 `feeEstimate`/`items` 含 2 Add + 2 Retake；`appendDemoDropBillLines` 固定 2 条 `isRefund` 退费（COMP110/CHEM101），去掉 MPU3183 无金额行。`applyRefundBalanceOffsets`：退费总额按收费行金额比例写入 `balanceOffset`；`enrichBillLineFinanceFields` 后退费行 `unpaidAmount=0`、`lineBillStatus=offset`。`courseFeeUnpaid` = max(0, 收费合计−退费合计)。
+87. **退费行口径与底栏（增量 di）：** `resolveBillFeeEstimate` 对 `adr-hist-01` 直接用种子 `feeEstimate`（避免重建把加课算成 0）。退费行：`dueAt` 空；减免/抵扣/应付/已支付/待支付皆 0；UI 到期日与剩余时间为 —；`.refund-tag` nowrap。底栏文案含退费合计；`courseFeeCharge`/`courseFeeRefund` 回传；应付=净值课程+SST。
+88. **hist-01 加课可见 + 3 天倒计时 + 退费无操作（增量 dj）：** 审结 enrich 与排课 `rebuildDemoFeeEstimate` 均跳过 `adr-hist-01` 的计划重算（否则加课 GE=0）。`ensureHist01ChargeDueDemo`：收费课（加课/重修）行级截止固定 now+3d（可微错开）。退费行操作列不渲染按钮，显示 —。
+89. **hist-01 初始到期日统一（增量 dk）：** 修订 dj 错开：`ensureHist01ChargeDueDemo` 四门收费课写入**同一** `dueStr`（now+3d），整单 `paymentDueAt` 与之相同；打开账单前刷新队列最新对象。仅「立即关闭/缴费延期」后允许单行不同。
+90. **未确认统一黄底（增量 de）：** 对齐 register/student：共用 `WeekScheduleGrid` 未确认黄底；有费用仅红虚线边框（勿浅红底）。

@@ -1,4 +1,8 @@
 <script setup>
+/**
+ * 缴费时间延期弹窗
+ * 增量 dc：可带 billLine，只延期该课；无课行时仍走整单（已弃用路径）
+ */
 import { ref, watch, computed } from 'vue'
 import { useAppI18n } from '../../composables/useAppI18n.js'
 import { formatAmountRmb } from '../../data/courseRegistration/addDropFeeRates.js'
@@ -8,11 +12,16 @@ import {
   toDatetimeLocalValue,
   fromDatetimeLocalValue,
   regenerateApplicationPaymentOrder,
+  extendBillLinePaymentDue,
+  resolveBillLinePaymentDueAt,
+  resolveBillLineCourseFee,
 } from '../../data/courseRegistration/adminAddDropPaymentInsight.js'
 
 const props = defineProps({
   visible: Boolean,
   application: { type: Object, default: null },
+  /** 增量 dc：单课行上下文；有则只延期该课 */
+  billLine: { type: Object, default: null },
 })
 
 const emit = defineEmits(['close', 'confirm'])
@@ -22,12 +31,33 @@ const dueLocal = ref('')
 const errorKey = ref('')
 
 const detail = computed(() => getApplicationBillDetail(props.application))
+const isLineMode = computed(() => Boolean(props.billLine?.courseCode))
+
+const oldDueDisplay = computed(() => {
+  if (isLineMode.value) {
+    return resolveBillLinePaymentDueAt(props.application, props.billLine) || '—'
+  }
+  return props.application?.paymentDueAt || detail.value.paymentDueAt || '—'
+})
+
+const lineFeeDisplay = computed(() => {
+  if (!isLineMode.value) return ''
+  const fee = Math.abs(
+    props.billLine.displayFee != null
+      ? props.billLine.displayFee
+      : resolveBillLineCourseFee(props.billLine),
+  )
+  return formatAmountRmb(fee)
+})
+
 const unpaidTotal = computed(() =>
-  detail.value.unpaid.reduce((s, l) => s + (Number(l.amount) || 0), 0),
+  detail.value.unpaid
+    .filter((l) => !l.isRefund)
+    .reduce((s, l) => s + (Number(l.amount) || 0), 0),
 )
 
 watch(
-  () => [props.visible, props.application],
+  () => [props.visible, props.application, props.billLine],
   ([visible]) => {
     if (!visible) return
     errorKey.value = ''
@@ -43,7 +73,17 @@ function handleOverlayClick(event) {
 function handleConfirm() {
   errorKey.value = ''
   const due = fromDatetimeLocalValue(dueLocal.value)
-  const result = regenerateApplicationPaymentOrder(props.application?.id, due)
+  let result
+  if (isLineMode.value) {
+    result = extendBillLinePaymentDue(
+      props.application?.id,
+      props.billLine.courseCode,
+      due,
+    )
+  } else {
+    // @deprecated 增量 dc：无课行时整单延期兜底
+    result = regenerateApplicationPaymentOrder(props.application?.id, due)
+  }
   if (!result.ok) {
     if (result.reason === 'due_not_future') {
       errorKey.value = 'courseRegistration.approval.regenDueMustFuture'
@@ -52,7 +92,11 @@ function handleConfirm() {
     }
     return
   }
-  emit('confirm', { application: props.application, paymentDueAt: result.paymentDueAt })
+  emit('confirm', {
+    application: props.application,
+    billLine: props.billLine,
+    paymentDueAt: result.paymentDueAt,
+  })
 }
 </script>
 
@@ -68,16 +112,26 @@ function handleConfirm() {
         </div>
 
         <div class="regen-body">
-          <p class="regen-hint">{{ t('courseRegistration.approval.regenOrderHint') }}</p>
+          <p class="regen-hint">
+            {{
+              isLineMode
+                ? t('courseRegistration.approval.regenOrderHintLine')
+                : t('courseRegistration.approval.regenOrderHint')
+            }}
+          </p>
           <p class="regen-recipient">
             {{ application.studentName }}（{{ application.studentId }}）· {{ application.applicationNo }}
           </p>
+          <p v-if="isLineMode" class="regen-course">
+            {{ billLine.courseCode }} · {{ billLine.courseName || '—' }}
+            <span v-if="lineFeeDisplay">（{{ lineFeeDisplay }}）</span>
+          </p>
           <p class="regen-old-due">
             {{ t('courseRegistration.approval.regenOldDue') }}：
-            {{ application.paymentDueAt || detail.paymentDueAt || '—' }}
+            {{ oldDueDisplay }}
           </p>
 
-          <div class="regen-courses" v-if="detail.unpaid.length">
+          <div class="regen-courses" v-if="!isLineMode && detail.unpaid.length">
             <div v-for="row in detail.unpaid" :key="row.id" class="regen-course-row">
               <span>{{ row.courseCode }}</span>
               <span>{{ formatAmountRmb(row.amount) }}</span>
@@ -167,6 +221,12 @@ function handleConfirm() {
   margin: 0 0 6px;
   font-size: 13px;
   font-weight: 600;
+}
+
+.regen-course {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: #334155;
 }
 
 .regen-old-due {

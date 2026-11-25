@@ -12,9 +12,9 @@ const props = defineProps({
   /** 展示图层图例 */
   showLegend: { type: Boolean, default: false },
   /**
-   * register：必修 / 已确认选修 / 本轮选择
+   * register：必修 / 已确认选修 / 本轮选择（浅黄+黄虚线，增量 cz）
    * myResult：必修课 / 选修课
-   * addDropPreview：必修/选修 + 加课申请/重修申请虚线（不画退课）
+   * addDropPreview：必修/选修 + 加课黄虚线 / 重修红虚线（浅黄底，增量 cz）
    */
   legendMode: { type: String, default: 'register' },
   /** 撑满父级高度，行高随可用空间放大 */
@@ -247,6 +247,16 @@ function applicationOpClass(slot) {
   return ''
 }
 
+/**
+ * 增量 cz：涉及费用（含重修）→ 红虚线 class
+ * @param {object} slot
+ */
+function feeBorderClass(slot) {
+  const op = String(slot?.applicationOp || '').toLowerCase()
+  if (op === 'retake' || slot?.hasFee) return 'is-fee'
+  return ''
+}
+
 function blockClass(slot) {
   const layer = slot.layer || (slot.preview ? 'preview' : 'confirmed')
   const stroke =
@@ -255,14 +265,15 @@ function blockClass(slot) {
       : 'is-solid'
   const stacked = slot.laneCount > 1 ? 'is-narrow' : ''
   const op = applicationOpClass(slot)
-  if (layer === 'required') return ['cell-block', 'is-required', stroke, stacked, op]
-  if (layer === 'preview') return ['cell-block', 'is-preview', stroke, stacked, op]
+  const fee = feeBorderClass(slot)
+  if (layer === 'required') return ['cell-block', 'is-required', stroke, stacked, op, fee]
+  if (layer === 'preview') return ['cell-block', 'is-preview', stroke, stacked, op, fee]
   // 旧 other/application/admin：我的课程并入选修色
   if (layer === 'other' || layer === 'application' || layer === 'admin') {
-    return ['cell-block', 'is-confirmed', stroke, stacked, op]
+    return ['cell-block', 'is-confirmed', stroke, stacked, op, fee]
   }
-  if (layer === 'elective') return ['cell-block', 'is-confirmed', stroke, stacked, op]
-  return ['cell-block', 'is-confirmed', stroke, stacked, op]
+  if (layer === 'elective') return ['cell-block', 'is-confirmed', stroke, stacked, op, fee]
+  return ['cell-block', 'is-confirmed', stroke, stacked, op, fee]
 }
 
 function displayCourseCode(slot) {
@@ -596,9 +607,10 @@ function conflictTip(slot) {
   background: #f59e0b;
 }
 
+/* 增量 cz/db：本轮选择图例 — 浅黄 + 粗琥珀虚线 */
 .lg-swatch.is-preview.is-dashed {
-  background: #ecfdf5;
-  border: 2px dashed #34d399;
+  background: #fef9c3;
+  border: 3px dashed #d97706;
 }
 
 .week-grid {
@@ -809,46 +821,38 @@ function conflictTip(slot) {
   color: #78350f;
 }
 
-/* 在线选课「本轮选择」：绿虚线（填充也偏绿） */
-.cell-block.is-preview.is-dashed {
-  background: #ecfdf5;
-  color: #065f46;
-  border: 2px dashed #34d399;
-}
-
 /*
- * 加退预览：虚线不改底色/字色，仅边框分色
- * 无 applicationOp 时保持旧绿虚线兼容
+ * 增量 cz/db/de：未确定一律黄底，靠边框区分是否缴费
+ * - 无费用加课 / 本轮选择：浅黄底 + 粗琥珀虚线
+ * - 重修 / 涉及费用：浅黄底 + 加深红虚线（增量 de：不再用浅红底）
  */
-.cell-block.is-required.is-dashed:not(.is-op-add):not(.is-op-drop):not(.is-op-retake),
-.cell-block.is-confirmed.is-dashed:not(.is-op-add):not(.is-op-drop):not(.is-op-retake) {
-  background: #ecfdf5;
-  color: #065f46;
-  border: 2px dashed #34d399;
-}
-
-.cell-block.is-required.is-dashed.is-op-add,
-.cell-block.is-required.is-dashed.is-op-drop,
-.cell-block.is-required.is-dashed.is-op-retake {
-  background: #1d4ed8;
-  color: #fff;
-}
-
-.cell-block.is-confirmed.is-dashed.is-op-add,
-.cell-block.is-confirmed.is-dashed.is-op-drop,
-.cell-block.is-confirmed.is-dashed.is-op-retake {
-  background: #bfdbfe;
-  color: #111827;
-}
-
-/*
- * 增量 ag：加课绿 / 重修橙粗虚线描边，不铺申请色底；
- * 课性底色仍由 is-required / is-confirmed 规则承担
- */
-.cell-block.is-dashed.is-op-add {
+.cell-block.is-preview.is-dashed:not(.is-fee),
+.cell-block.is-dashed.is-op-add:not(.is-fee) {
   z-index: 2;
-  border: 3px dashed #16a34a;
+  background: #fef9c3;
+  color: #713f12;
+  border: 3px dashed #d97706;
   box-shadow: none;
+}
+
+.cell-block.is-dashed.is-op-retake,
+.cell-block.is-dashed.is-fee,
+.cell-block.is-preview.is-dashed.is-fee {
+  z-index: 2;
+  background: #fef9c3;
+  color: #713f12;
+  border: 3px dashed #ef4444;
+  box-shadow: none;
+}
+
+/*
+ * @deprecated 增量 cz 前：无 op 的虚线曾用绿底；现并入无费用浅黄粗琥珀
+ */
+.cell-block.is-required.is-dashed:not(.is-op-add):not(.is-op-drop):not(.is-op-retake):not(.is-fee),
+.cell-block.is-confirmed.is-dashed:not(.is-op-add):not(.is-op-drop):not(.is-op-retake):not(.is-fee) {
+  background: #fef9c3;
+  color: #713f12;
+  border: 3px dashed #d97706;
 }
 
 /* 拟退幽灵压在占用组之下，避免盖住同档加课/重修 */
@@ -858,16 +862,10 @@ function conflictTip(slot) {
   opacity: 0.88;
 }
 
-.cell-block.is-dashed.is-op-retake {
-  z-index: 2;
-  border: 3px dashed #ea580c;
-  box-shadow: none;
-}
-
-/* 图例：透明底 + 粗虚线框，不做申请色填充 */
+/* 图例 db/de：加课浅黄粗琥珀；重修/费用浅黄底+粗红虚线 */
 .lg-swatch.is-op-add.is-dashed {
-  background: transparent;
-  border: 3px dashed #16a34a;
+  background: #fef9c3;
+  border: 3px dashed #d97706;
 }
 
 .lg-swatch.is-op-drop.is-dashed {
@@ -876,8 +874,8 @@ function conflictTip(slot) {
 }
 
 .lg-swatch.is-op-retake.is-dashed {
-  background: transparent;
-  border: 3px dashed #ea580c;
+  background: #fef9c3;
+  border: 3px dashed #ef4444;
 }
 
 .cell-code {

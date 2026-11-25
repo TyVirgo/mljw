@@ -332,10 +332,15 @@
   flex-shrink: 0;
 }
 
-/* R1：五列定宽右对齐 — 学期已选/要求 | 允许最大 | 学期2×2 | 毕业已选/要求 | 毕业2×2 */
+/*
+ * @deprecated 增量 dh：入口/轮次改用 StudentRegisterCreditMatrix 双区表；
+ * 保留本卡片条样式以免残留 class 无样式。原 df/dg：R1 五段卡片横排。
+ */
 .cr-r1-credit-panel {
   display: grid;
-  grid-template-columns: repeat(5, max-content);
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  grid-template-columns: none;
   align-items: stretch;
   gap: 0;
   flex: 0 0 auto;

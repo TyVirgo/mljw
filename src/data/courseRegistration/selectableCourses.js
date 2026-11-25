@@ -491,7 +491,8 @@ const initialCourses = [
     schoolElectiveCategory: 'business',
     sections: [
       { id: 'sec-18', code: '01', time: 'Tue 14:00–17:00', room: 'B3-2-101', lecturer: 'Dr. Hassan', enrolled: 28, capacity: 40 },
-      { id: 'sec-bus201-2', code: '02', time: 'Thu 09:00–12:00', room: 'B3-2-102', lecturer: 'Dr. Lim', enrolled: 28, capacity: 40 },
+      /** 增量 da：原 Thu 09–12 撞 CST201 Thu10–12；改 Thu14–16 */
+      { id: 'sec-bus201-2', code: '02', time: 'Thu 14:00–16:00', room: 'B3-2-102', lecturer: 'Dr. Lim', enrolled: 28, capacity: 40 },
     ],
     quota: { total: 80, senior: 45, freshman: 35, releaseToFreshman: true, byIntake: {} },
     visibleFromRound: 'main',
@@ -971,12 +972,13 @@ const initialCourses = [
       {
         id: 'sec-hum110-3',
         code: '03',
-        time: 'Thu 10:00–12:00',
+        /** 增量 da：原 Thu10–12 撞 CST201；改 Thu08–10 */
+        time: 'Thu 08:00–10:00',
         room: 'A2-2-203',
         lecturer: 'Dr. Wei',
         enrolled: 12,
         capacity: 35,
-        meetings: [{ time: 'Thu 10:00–12:00', room: 'A2-2-203', weekRange: '1-18' }],
+        meetings: [{ time: 'Thu 08:00–10:00', room: 'A2-2-203', weekRange: '1-18' }],
       },
     ],
     sectionCount: 3,
@@ -1056,12 +1058,13 @@ const initialCourses = [
       {
         id: 'sec-fin110-2',
         code: '02',
-        time: 'Wed 14:00–16:00',
+        /** 增量 da：原 Wed14–16 撞 SE201；改 Fri10–12 */
+        time: 'Fri 10:00–12:00',
         room: 'B3-1-102',
         lecturer: 'Ms. Tan',
         enrolled: 20,
         capacity: 35,
-        meetings: [{ time: 'Wed 14:00–16:00', room: 'B3-1-102', weekRange: '1-18' }],
+        meetings: [{ time: 'Fri 10:00–12:00', room: 'B3-1-102', weekRange: '1-18' }],
       },
     ],
     quota: { total: 70, senior: 40, freshman: 30, releaseToFreshman: true, byIntake: {} },
@@ -1171,13 +1174,14 @@ const initialCourses = [
       {
         id: 'sec-ai101-1',
         code: '01',
-        time: 'Wed 09:00–12:00',
+        /** 增量 da：原 Wed09–12 撞 MATH101；改 Mon08–10 */
+        time: 'Mon 08:00–10:00',
         room: 'B1-3-201',
         weekRange: '1-18',
         lecturer: 'Dr. Chen',
         enrolled: 24,
         capacity: 40,
-        meetings: [{ time: 'Wed 09:00–12:00', room: 'B1-3-201', weekRange: '1-18' }],
+        meetings: [{ time: 'Mon 08:00–10:00', room: 'B1-3-201', weekRange: '1-18' }],
       },
       {
         id: 'sec-ai101-2',
@@ -1211,8 +1215,9 @@ const initialCourses = [
     prerequisites: [],
     g1Category: 'Humanities',
     sections: [
-      { id: 'sec-4', code: '01', time: 'Tue 09:00–12:00', room: 'A3-1-101', lecturer: 'Dr. Ahmad', enrolled: 25, capacity: 40 },
-      { id: 'sec-mpu318-2', code: '02', time: 'Wed 14:00–17:00', room: 'A3-1-102', lecturer: 'Dr. Siti', enrolled: 25, capacity: 40 },
+      /** 增量 da：避开 HUM201 Tue08–10、SE201 Wed14–16 */
+      { id: 'sec-4', code: '01', time: 'Mon 09:00–11:00', room: 'A3-1-101', lecturer: 'Dr. Ahmad', enrolled: 25, capacity: 40 },
+      { id: 'sec-mpu318-2', code: '02', time: 'Thu 14:00–16:00', room: 'A3-1-102', lecturer: 'Dr. Siti', enrolled: 25, capacity: 40 },
       { id: 'sec-mpu318-3', code: '03', time: 'Fri 09:00–12:00', room: 'A3-2-101', lecturer: 'Mr. Kumar', enrolled: 25, capacity: 40 },
     ],
     quota: { total: 120, senior: 60, freshman: 60, releaseToFreshman: true, byIntake: {} },
@@ -1592,7 +1597,11 @@ function buildActiveBatchDemoCourses(batchId, codePrefix, titles, options = {}) 
     'Dr. William Carter',
     'Prof. Olivia Bennett',
   ]
-  const times = [
+  /*
+   * ME 演示时段池（可与确认课重叠；冲突基线主要由 GE 在线选课使用）
+   * @deprecated 对 GE 请用 geFreeTimes（增量 da）
+   */
+  const meTimes = [
     ['Tue 08:00–10:00', 'Fri 14:00–16:00'],
     ['Tue 10:00–12:00', 'Thu 16:00–18:00'],
     ['Mon 14:00–16:00', 'Fri 16:00–18:00'],
@@ -1604,12 +1613,31 @@ function buildActiveBatchDemoCourses(batchId, codePrefix, titles, options = {}) 
     ['Fri 13:00–15:00', 'Mon 13:00–15:00'],
     ['Tue 13:00–15:00', 'Wed 13:00–15:00'],
   ]
+  /**
+   * 增量 da：GE 专用避冲突时段（躲开必修 + R1/R2/R3 已确认半池并集）
+   * 占用参考：MATH101 Wed09–11、PHYS101 Sat18–20、HUM201 Tue08–10、
+   * COMP201 Wed11–13、SE201 Wed14–16、CST201 Thu10–12、BUS301 Tue10–12、
+   * CYS201 Mon14–16、MPU401 Wed16–18
+   */
+  const geFreeTimes = [
+    ['Mon 08:00–10:00', 'Fri 10:00–12:00'],
+    ['Mon 09:00–11:00', 'Thu 14:00–16:00'],
+    ['Tue 14:00–16:00', 'Fri 16:00–18:00'],
+    ['Tue 16:00–18:00', 'Thu 08:00–10:00'],
+    ['Thu 16:00–18:00', 'Fri 08:00–10:00'],
+    ['Fri 14:00–16:00', 'Mon 16:00–18:00'],
+    ['Sat 09:00–11:00', 'Tue 18:00–20:00'],
+    ['Mon 18:00–20:00', 'Wed 18:00–20:00'],
+    ['Thu 18:00–20:00', 'Fri 18:00–20:00'],
+    ['Sat 14:00–16:00', 'Mon 11:00–13:00'],
+  ]
   const type =
     options.type ||
     (/^batch-ge-/.test(batchId) || /^batch-2504-g/.test(batchId) ? 'GE' : 'ME')
   const codeStart = options.codeStart || 201
   /** GE 演示课轮转校选类别，便于顶栏文/商/理/AI 与列表同源 */
   const geCats = ['business', 'ai_open', 'arts', 'science']
+  const times = type === 'GE' ? geFreeTimes : meTimes
   return titles.map((name, index) => {
     const n = index + 1
     const perCap = 30 + (index % 3) * 5

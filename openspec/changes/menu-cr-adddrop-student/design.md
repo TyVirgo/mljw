@@ -141,3 +141,6 @@
 123. **同一 tip 框内序号分条（增量 cs）：** `listSchedulePreviewFooterTipItems` 返回条目数组；有无排课 → `[无排课, 免责]` 模板渲染 `1.`/`2.`；仅免责 → 单段不加序号。`buildSchedulePreviewFooterCombinedTip` 标弃用（改走条目列表）。申请/审批同源
 124. **去列表账单 + 重提左右分栏（增量 cv）：** `ADD_DROP_COMMON_LIST_COLUMNS` 去掉 `bill`。`AddDropResubmitModal`：左栏内嵌 `StudentSchedulePreviewPanel`（compact、`stretch=false`）+ 同源 tip；右栏保留学分钉 + 行表 + 附件；弹窗加宽；底栏去掉「课程预览」；抽屉入口标弃用
 125. **重提无横滑 + 声明勾选（增量 cw）：** 面板约 `min(1920px, calc(100vw - 16px))`；左栏约 36%；右 `.lines-table` 去硬 `min-width`，wrap `overflow-x:hidden`。详情 `checkbox-row` 勾选略放大、对勾几何与间距微调
+126. **预览未确定浅黄（增量 cz）：** `WeekScheduleGrid`：未确定加课/重修/本轮选择统一浅黄底；加课黄虚线；重修一律红虚线；加课有费用亦红虚线。slot 增 `hasFee`；`buildAddDropApplicationSchedulePreview` 重修强制 fee、加课按 fee/amount/billableCredits。图例 swatch 同步；旧绿加/橙重修样式标弃用覆盖。
+127. **黄/红虚线加强（增量 db）：** 无费用加课/本轮：浅黄底 + 3px 琥珀虚线；重修/费用：浅红底 + 3px 红虚线；图例同步（对齐 register db）。
+128. **未确认统一黄底（增量 de）：** 修订 db：未确认一律黄底；有费用/重修仅加深红虚线边框（底仍黄）。已确认深蓝/浅蓝实心。对齐 register/approval de。

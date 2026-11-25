@@ -419,9 +419,21 @@ function courseMatchesDropKeys(item, dropKeys) {
 }
 
 /**
+ * 预览行是否涉及费用（重修一律 true；加课看 fee/amount/billableCredits）
+ * @param {object|null|undefined} item 课程行
+ * @param {string} [applicationOp] add|retake|…
+ * @returns {boolean}
+ */
+function previewLineHasFee(item, applicationOp = '') {
+  if (String(applicationOp || '').toLowerCase() === 'retake') return true
+  if (Number(item?.fee ?? item?.feeAmount ?? item?.amount ?? 0) > 0) return true
+  return Number(item?.billableCredits ?? 0) > 0
+}
+
+/**
  * 将课程行转为课表格（填充层 + 可选本单虚线操作色）
  * @param {object} item
- * @param {{ locale?: string, stroke?: string, applicationOp?: string }} meta
+ * @param {{ locale?: string, stroke?: string, applicationOp?: string, hasFee?: boolean }} meta
  */
 function slotsForPreviewCourse(item, meta = {}) {
   if (!hasScheduleTime(item)) return []
@@ -431,6 +443,9 @@ function slotsForPreviewCourse(item, meta = {}) {
     preserveSchedule: true,
   })
   const layer = resolveBinaryScheduleLayer(item)
+  const applicationOp = meta.applicationOp || ''
+  const hasFee =
+    meta.hasFee != null ? Boolean(meta.hasFee) : previewLineHasFee(item, applicationOp)
   return coursesToScheduleSlots(
     [
       {
@@ -445,7 +460,8 @@ function slotsForPreviewCourse(item, meta = {}) {
       kind: layer,
       stroke: meta.stroke || 'solid',
       preview: false,
-      applicationOp: meta.applicationOp || '',
+      applicationOp,
+      hasFee,
     },
   )
 }
@@ -482,24 +498,26 @@ export function buildAddDropApplicationSchedulePreview(opts = {}) {
     slots.push(...slotsForPreviewCourse(item, { locale, stroke: 'solid' }))
   }
 
-  // 本单加课
+  // 本单加课（增量 cz：有费用 → 红虚线，否则黄虚线）
   for (const line of addCourses) {
     slots.push(
       ...slotsForPreviewCourse(line, {
         locale,
         stroke: 'dashed',
         applicationOp: 'add',
+        hasFee: previewLineHasFee(line, 'add'),
       }),
     )
   }
 
-  // 本单重修
+  // 本单重修（增量 cz：一律有费用 → 红虚线）
   for (const line of retakeCourses) {
     slots.push(
       ...slotsForPreviewCourse(line, {
         locale,
         stroke: 'dashed',
         applicationOp: 'retake',
+        hasFee: true,
       }),
     )
   }

@@ -343,3 +343,72 @@
 
 - [x] 66.1 更新 proposal/design/spec
 - [x] 66.2 `canRegeneratePaymentOrder` 放宽为凡待缴即可
+
+## 67. 左栏互换 + 课程类别（增量 cx）
+
+- [x] 67.1 更新 proposal/design/spec
+- [x] 67.2 左栏 DOM：课程信息在上，课表+tip 在下
+- [x] 67.3 左表末列「课程类别」+ `itemCourseTypeLabel`；列宽无横滑
+
+## 68. 课表预览未确定浅黄（增量 cz）
+
+- [x] 68.1 更新 proposal/design/spec（对齐 student）
+- [x] 68.2 验收审批预览与 student 同源样式（共用组件，无单独改色则勾选文档）
+
+## 69. 黄/红虚线加强可辨（增量 db）
+
+- [x] 69.1 更新 proposal/design/spec（对齐 student/register）
+- [x] 69.2 共用网格样式生效（无审批侧单独改色）
+
+## 70. 账单明细行级截止与退费（增量 dc）
+
+- [x] 70.1 更新 proposal/design/spec
+- [x] 70.2 数据层：行级截止读写、立即关闭、延期；退费 demo 行
+- [x] 70.3 改造 AddDropBillDetailDrawer + 延期弹窗课行上下文 + i18n
+- [x] 70.4 父页接线；底栏/页眉旧入口弃用说明
+
+## 71. 立即关闭确认与退费窄口径（增量 dd）
+
+- [x] 71.1 更新 proposal/design/spec
+- [x] 71.2 立即关闭加 confirm + i18n
+- [x] 71.3 退费仅已缴本学期重修；未缴退课费用—；demo 对比行
+
+## 72. 未确认统一黄底（增量 de）
+
+- [x] 72.1 更新 proposal/design/spec（对齐 register/student）
+- [x] 72.2 共用网格样式生效（无审批侧单独改色）
+
+## 73. 账单明细合并财务列 + 加宽（增量 df）
+
+- [x] 73.1 更新 proposal/design/spec
+- [x] 73.2 `enrichBillLineFinanceFields` 补账单编号/发票/金额拆分/状态等
+- [x] 73.3 `AddDropBillDetailDrawer` 合并列、去费用列、加宽、sticky 操作；i18n
+
+## 74. 账单明细再加宽且无横滑（增量 dg）
+
+- [x] 74.1 更新 proposal/design/spec（修订 df）
+- [x] 74.2 面板约 1760/98vw；表 100% fixed；wrap 无 overflow-x；单元格可换行
+
+## 75. 账单 demo 六行 + 退费抵扣（增量 dh）
+
+- [x] 75.1 更新 proposal/design/spec
+- [x] 75.2 `adr-hist-01`：2 加课 + 2 重修 feeEstimate/items；2 退费 demo；去 MPU 无金额行
+- [x] 75.3 `applyRefundBalanceOffsets` + 合计净值；退费行已抵扣；i18n
+
+## 76. 退费行口径 + 底栏退费合计（增量 di）
+
+- [x] 76.1 更新 proposal/design/spec
+- [x] 76.2 hist-01 用种子 feeEstimate；退费行支付列全 0、到期/剩余 —
+- [x] 76.3 退费标 nowrap；底栏退费合计 i18n
+
+## 77. hist-01 加课 + 3 天倒计时 + 退费无操作（增量 dj）
+
+- [x] 77.1 更新 proposal/design/spec
+- [x] 77.2 enrich + 排课 rebuild 跳过 hist-01 feeEstimate；收费截止 now+3d
+- [x] 77.3 退费行操作列为 —
+
+## 78. hist-01 初始到期日统一（增量 dk）
+
+- [x] 78.1 更新 proposal/design/spec
+- [x] 78.2 ensureHist01 四门同一 dueStr；打开账单取队列最新对象
+- [x] 78.3 去掉行间错开；避免回落旧种子已超时

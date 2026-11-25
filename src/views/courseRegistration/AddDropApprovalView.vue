@@ -111,6 +111,8 @@ const pendingApprovalIds = ref([])
 const billDetailApp = ref(null)
 const remindApp = ref(null)
 const regenApp = ref(null)
+/** 增量 dc：延期弹窗绑定的课行（无则整单兜底，已弃用） */
+const regenBillLine = ref(null)
 const pageToast = ref('')
 const nowTick = ref(Date.now())
 let tickTimer = null
@@ -458,15 +460,51 @@ function openBillDetail(row) {
   } catch {
     /* ignore */
   }
-  billDetailApp.value = row
+  // 增量 dk：打开前刷新 hist-01 统一截止，并用队列最新对象（避免陈旧行级到期日）
+  try {
+    ensureHistoryPaymentDueDemo()
+  } catch {
+    /* ignore */
+  }
+  const latest = row?.id
+    ? addDropApprovalQueue.value.find((r) => r.id === row.id)
+    : null
+  billDetailApp.value = latest || row
 }
 
 function openPaymentRemind(row) {
   remindApp.value = row
 }
 
-function openOrderRegen(row) {
+/**
+ * 打开缴费延期弹窗
+ * @param {object} row 申请行
+ * @param {object|null} [billLine] 增量 dc：课行上下文
+ */
+function openOrderRegen(row, billLine = null) {
   regenApp.value = row
+  regenBillLine.value = billLine || null
+}
+
+/**
+ * 账单明细课行延期：payload 含 application + billLine
+ * @param {{ application?: object, billLine?: object }|object} payload
+ */
+function handleBillDetailExtend(payload) {
+  const app = payload?.application || payload || billDetailApp.value
+  const line = payload?.billLine || null
+  openOrderRegen(app, line)
+}
+
+/**
+ * 立即关闭等行级写回后：刷新剩余时间与抽屉申请快照
+ */
+function handleBillLineUpdated() {
+  const detailId = billDetailApp.value?.id
+  nowTick.value = Date.now()
+  if (!detailId) return
+  const latest = addDropApprovalQueue.value.find((r) => r.id === detailId)
+  if (latest) billDetailApp.value = latest
 }
 
 function handlePaymentRemindConfirm({ row }) {
@@ -486,8 +524,9 @@ function handlePaymentRemindConfirm({ row }) {
 function handleOrderRegenConfirm() {
   const detailId = billDetailApp.value?.id
   regenApp.value = null
+  regenBillLine.value = null
   nowTick.value = Date.now()
-  // 增量 ck：明细抽屉仍打开时用队列最新申请覆盖，便于隐藏已不逾期的延期钮
+  // 增量 ck/dc：明细抽屉仍打开时用队列最新申请覆盖，行级截止跟手
   if (detailId) {
     const latest = addDropApprovalQueue.value.find((r) => r.id === detailId)
     if (latest) billDetailApp.value = latest
@@ -858,11 +897,13 @@ function handlePaymentExportConfirm({ selectedFields }) {
     <AddDropBillDetailDrawer
       :visible="!!billDetailApp"
       :application="billDetailApp"
+      :now-tick="nowTick"
       :show-payment-extend="
         !!billDetailApp && canRegeneratePaymentOrder(billDetailApp, nowTick)
       "
       @close="billDetailApp = null"
-      @extend="openOrderRegen(billDetailApp)"
+      @extend="handleBillDetailExtend"
+      @line-updated="handleBillLineUpdated"
     />
 
     <MonitorRemindModal
@@ -877,7 +918,8 @@ function handlePaymentExportConfirm({ selectedFields }) {
     <AddDropOrderRegenModal
       :visible="!!regenApp"
       :application="regenApp"
-      @close="regenApp = null"
+      :bill-line="regenBillLine"
+      @close="regenApp = null; regenBillLine = null"
       @confirm="handleOrderRegenConfirm"
     />
 
