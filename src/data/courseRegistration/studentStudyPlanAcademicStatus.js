@@ -26,6 +26,24 @@ import {
 } from './studentRegistrationStore.js'
 import { getCourseByCode } from './selectableCourses.js'
 
+/** 修读方式：正修（增量 bt） */
+export const STUDY_MODE_NORMAL = 'normal'
+/** 修读方式：因 F 重修 */
+export const STUDY_MODE_RETAKE_F = 'retake F'
+/** 修读方式：因 M 重修 */
+export const STUDY_MODE_RETAKE_M = 'retake M'
+
+/**
+ * 规范化修读方式；非法值回落 normal
+ * @param {string|null|undefined} raw
+ * @returns {'normal'|'retake F'|'retake M'}
+ */
+export function normalizeStudyMode(raw) {
+  const v = String(raw || '').trim()
+  if (v === STUDY_MODE_RETAKE_F || v === STUDY_MODE_RETAKE_M) return v
+  return STUDY_MODE_NORMAL
+}
+
 /**
  * 打开学术情况页时的学分条基线（对齐申请页 live 基线字段，不含表单拟加拟退）
  * @returns {object}
@@ -169,13 +187,19 @@ function mapTranscriptRowToDetailLine(row) {
     courseCode: row.courseCode || '',
     courseName,
     credits: Number(row.credits) || 0,
+    /** @deprecated 增量 bt：明细表不再展示成绩列；仍保留供绩点推算 */
     grade: grade || '—',
+    /** @deprecated 增量 bt：同 grade */
     gradeZh: grade ? formatGradeToZh(grade) : '—',
     gradePoint: row.score != null && Number.isFinite(Number(row.score))
       ? null
       : gradePointFromLetter(grade),
     status: isFail ? 'Fail' : 'Pass',
+    /** 增量 bt：修读方式 normal / retake F / retake M */
+    studyMode: normalizeStudyMode(row.studyMode),
+    /** @deprecated 增量 bt：明细表不再展示修读次数 */
     attemptTimes: row.attemptTimes || '1st',
+    /** @deprecated 增量 bt：明细表不再展示备注 */
     remark: row.remark || (isFail ? '' : 'Keep'),
     academicSession: normalizeSessionKey(row.academicSession),
   }
@@ -239,6 +263,8 @@ function buildDemoDetailSupplementLines() {
       gradeZh: formatGradeToZh('A'),
       gradePoint: 4,
       status: 'Pass',
+      studyMode: STUDY_MODE_NORMAL,
+      /** @deprecated 增量 bt */
       attemptTimes: '1st',
       remark: 'Keep',
       academicSession: '202402',
@@ -251,6 +277,7 @@ function buildDemoDetailSupplementLines() {
       gradeZh: formatGradeToZh('A-'),
       gradePoint: 3.7,
       status: 'Pass',
+      studyMode: STUDY_MODE_NORMAL,
       attemptTimes: '1st',
       remark: 'Keep',
       academicSession: '202402',
@@ -263,6 +290,7 @@ function buildDemoDetailSupplementLines() {
       gradeZh: formatGradeToZh('A-'),
       gradePoint: 3.7,
       status: 'Pass',
+      studyMode: STUDY_MODE_NORMAL,
       attemptTimes: '1st',
       remark: 'Keep',
       academicSession: '202404',
@@ -275,9 +303,37 @@ function buildDemoDetailSupplementLines() {
       gradeZh: '不及格',
       gradePoint: null,
       status: 'Fail',
+      studyMode: STUDY_MODE_NORMAL,
       attemptTimes: '1st',
       remark: '',
       academicSession: '202502',
+    },
+    // 增量 bt：demo 展示 retake F / retake M
+    {
+      courseCode: 'ALGO101',
+      courseName: 'Algorithms Fundamentals',
+      credits: 3,
+      grade: 'B',
+      gradeZh: formatGradeToZh('B'),
+      gradePoint: 3,
+      status: 'Pass',
+      studyMode: STUDY_MODE_RETAKE_F,
+      attemptTimes: '2nd',
+      remark: 'Keep',
+      academicSession: '202409',
+    },
+    {
+      courseCode: 'ENGL201',
+      courseName: 'Academic Writing II',
+      credits: 2,
+      grade: 'C+',
+      gradeZh: formatGradeToZh('C+'),
+      gradePoint: 2.3,
+      status: 'Pass',
+      studyMode: STUDY_MODE_RETAKE_M,
+      attemptTimes: '2nd',
+      remark: 'Keep',
+      academicSession: '202409',
     },
   ]
 }

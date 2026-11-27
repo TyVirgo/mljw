@@ -13,11 +13,15 @@ import {
   SUPPLEMENT_INVITE_HOURS,
   normalizeWhitelistEntry,
   FUTURE_ELECTIVE_ME_CATEGORY_KEYS,
+  PREREQ_WAIVER_MODE_CONCURRENT,
+  PREREQ_WAIVER_MODE_DEFERRED,
+  normalizePrereqWaiverMode,
 } from '../../data/courseRegistration/supplementListQueue.js'
 import { formatIntakeBatch } from '../../data/intakeSets.js'
 import { getCourseByCode } from '../../data/courseRegistration/selectableCourses.js'
 import {
   formatWhitelistSectionTag,
+  formatWhitelistSectionTagTitle,
   normalizeWhitelistSectionRefs,
 } from '../../data/courseRegistration/whitelistSectionRefs.js'
 import { getActiveBatch, formatRoundRange } from '../../data/courseRegistration/registrationBatches.js'
@@ -31,14 +35,30 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'saved'])
 
-const { t } = useAppI18n()
+const { t, isZh } = useAppI18n()
+
+/**
+ * 增量 bq：已选分组标签正文（课程名 + 分组全程）
+ * @param {{ courseCode?: string, sectionCode?: string }} ref
+ */
+function sectionTagLabel(ref) {
+  return formatWhitelistSectionTag(ref, t, { isZh: isZh.value })
+}
+
+/**
+ * 增量 bq：悬停仍显示课号 · 分组号
+ * @param {{ courseCode?: string, sectionCode?: string }} ref
+ */
+function sectionTagTitle(ref) {
+  return formatWhitelistSectionTagTitle(ref)
+}
 
 const isCreate = computed(() => !props.entry?.id)
 const form = ref(createEmptyForm())
 const formError = ref('')
 const pickerOpen = ref(false)
 const coursePickerOpen = ref(false)
-/** @type {import('vue').Ref<'prereq'|'futureMandatory'|'coreSwitchAdd'|'coreSwitchRetake'>} */
+/** @type {import('vue').Ref<'prereq'|'futureMandatory'|'coreSwitchAdd'|'coreSwitchRetake'|'internshipConcurrent'>} */
 const coursePickerMode = ref('prereq')
 /** 新增：多选学生；编辑：单人展示 */
 const selectedStudents = ref([])
@@ -51,11 +71,16 @@ function createEmptyForm() {
     canDrop: false,
     canRetake: false,
     bypassPrerequisite: false,
+    /** 增量 br：先修豁免模式；新增默认同修 */
+    prereqWaiverMode: PREREQ_WAIVER_MODE_CONCURRENT,
     /** @deprecated 增量 bo：表单改为超毕业付费；保留字段兼容旧行加载 */
     bypassCreditMax: false,
     creditBypassExtra: 3,
     allowFutureMandatory: false,
     futureMandatorySections: [],
+    /** 增量 bp：实习期间可修其他课 */
+    allowInternshipConcurrentCourses: false,
+    internshipConcurrentSections: [],
     allowCoreSectionSwitchAdd: false,
     coreSectionSwitchAddSections: [],
     /** @deprecated 重修换组已下线；保留字段避免旧逻辑报错，恒为 false */
@@ -175,10 +200,18 @@ watch(
       canDrop: parentOn && n.canDrop,
       canRetake: parentOn && n.canRetake,
       bypassPrerequisite: n.bypassPrerequisite,
+      // 旧行无模式 → 延后；新勾选默认在 createEmptyForm 为同修
+      prereqWaiverMode: n.bypassPrerequisite
+        ? normalizePrereqWaiverMode(n.prereqWaiverMode || prereq?.prereqWaiverMode)
+        : PREREQ_WAIVER_MODE_CONCURRENT,
       bypassCreditMax: false,
       creditBypassExtra: n.creditBypassExtra > 0 ? n.creditBypassExtra : 3,
       allowFutureMandatory: n.allowFutureMandatory,
       futureMandatorySections: normalizeWhitelistSectionRefs(n.futureMandatorySections),
+      allowInternshipConcurrentCourses: n.allowInternshipConcurrentCourses,
+      internshipConcurrentSections: normalizeWhitelistSectionRefs(
+        n.internshipConcurrentSections,
+      ),
       allowCoreSectionSwitchAdd: parentOn && n.canAdd && n.allowCoreSectionSwitchAdd,
       coreSectionSwitchAddSections: normalizeWhitelistSectionRefs(
         n.coreSectionSwitchAddSections,
@@ -327,6 +360,13 @@ function onFutureMandatoryChange() {
   }
 }
 
+/** 取消实习并发权限时清空已选课组 */
+function onInternshipConcurrentChange() {
+  if (!form.value.allowInternshipConcurrentCourses) {
+    form.value.internshipConcurrentSections = []
+  }
+}
+
 function onPickStudents(rows) {
   selectedStudents.value = Array.isArray(rows) ? rows.map((r) => ({ ...r })) : []
   formError.value = ''
@@ -359,6 +399,8 @@ function onCoursesPicked(payload) {
     form.value.coreSectionSwitchAddSections = normalizeWhitelistSectionRefs(payload)
   } else if (coursePickerMode.value === 'coreSwitchRetake') {
     form.value.coreSectionSwitchRetakeSections = normalizeWhitelistSectionRefs(payload)
+  } else if (coursePickerMode.value === 'internshipConcurrent') {
+    form.value.internshipConcurrentSections = normalizeWhitelistSectionRefs(payload)
   }
   coursePickerOpen.value = false
 }
@@ -403,6 +445,18 @@ const coursePickerProps = computed(() => {
       hintKey: 'courseRegistration.whitelist.sectionPickHint',
     }
   }
+  // 增量 bp：实习期间可修其他课（必修+选修均可选组）
+  if (mode === 'internshipConcurrent') {
+    return {
+      selectionUnit: 'section',
+      coreOnly: false,
+      studentProgrammes,
+      selectedCodes: [],
+      selectedSections: form.value.internshipConcurrentSections,
+      titleKey: 'courseRegistration.whitelist.internshipConcurrentPickTitle',
+      hintKey: 'courseRegistration.whitelist.sectionPickHint',
+    }
+  }
   return {
     selectionUnit: 'course',
     coreOnly: false,
@@ -426,6 +480,9 @@ function buildPatch() {
     canDrop: form.value.canDrop,
     canRetake: form.value.canRetake,
     bypassPrerequisite: form.value.bypassPrerequisite,
+    prereqWaiverMode: form.value.bypassPrerequisite
+      ? normalizePrereqWaiverMode(form.value.prereqWaiverMode)
+      : PREREQ_WAIVER_MODE_DEFERRED,
     /** 增量 bo：不再从表单写入学期超分 */
     bypassCreditMax: false,
     bypassCreditMin: false,
@@ -433,6 +490,10 @@ function buildPatch() {
     allowFutureMandatory: form.value.allowFutureMandatory,
     futureMandatorySections: form.value.allowFutureMandatory
       ? normalizeWhitelistSectionRefs(form.value.futureMandatorySections)
+      : [],
+    allowInternshipConcurrentCourses: form.value.allowInternshipConcurrentCourses,
+    internshipConcurrentSections: form.value.allowInternshipConcurrentCourses
+      ? normalizeWhitelistSectionRefs(form.value.internshipConcurrentSections)
       : [],
     allowCoreSectionSwitchAdd:
       form.value.canAdd && form.value.allowCoreSectionSwitchAdd,
@@ -509,7 +570,8 @@ function handleSave() {
     !form.value.allowFutureMandatory &&
     !form.value.allowFutureElective &&
     !form.value.allowDropBelowCreditMin &&
-    !form.value.allowCoreSectionSwitchAdd
+    !form.value.allowCoreSectionSwitchAdd &&
+    !form.value.allowInternshipConcurrentCourses
   ) {
     formError.value = t('courseRegistration.whitelist.permissionAnyRequired')
     return
@@ -539,6 +601,12 @@ function handleSave() {
   if (form.value.allowFutureMandatory) {
     if (!normalizeWhitelistSectionRefs(form.value.futureMandatorySections).length) {
       formError.value = t('courseRegistration.whitelist.futureMandatorySectionsRequired')
+      return
+    }
+  }
+  if (form.value.allowInternshipConcurrentCourses) {
+    if (!normalizeWhitelistSectionRefs(form.value.internshipConcurrentSections).length) {
+      formError.value = t('courseRegistration.whitelist.internshipConcurrentSectionsRequired')
       return
     }
   }
@@ -576,10 +644,15 @@ function handleSave() {
         canDrop: form.value.canDrop,
         canRetake: form.value.canRetake,
         bypassPrerequisite: form.value.bypassPrerequisite,
+        prereqWaiverMode: form.value.prereqWaiverMode,
+        prereqCourseCodes: form.value.prereqCourseCodes,
+        prereqValidUntil: form.value.prereqValidUntil,
         bypassCreditMax: false,
         creditBypassExtra: 0,
         allowFutureMandatory: form.value.allowFutureMandatory,
         futureMandatorySections: form.value.futureMandatorySections,
+        allowInternshipConcurrentCourses: form.value.allowInternshipConcurrentCourses,
+        internshipConcurrentSections: form.value.internshipConcurrentSections,
         allowCoreSectionSwitchAdd: form.value.allowCoreSectionSwitchAdd,
         coreSectionSwitchAddSections: form.value.coreSectionSwitchAddSections,
         allowCoreSectionSwitchRetake: false,
@@ -717,7 +790,10 @@ function handleSave() {
                     class="tag-chip"
                     @click.stop
                   >
-                    <span class="tag-chip-text">{{ formatWhitelistSectionTag(ref) }}</span>
+                    <span
+                      class="tag-chip-text"
+                      :title="sectionTagTitle(ref)"
+                    >{{ sectionTagLabel(ref) }}</span>
                     <button
                       type="button"
                       class="tag-chip-remove"
@@ -819,6 +895,62 @@ function handleSave() {
               />
               {{ t('courseRegistration.whitelist.perm.allowFutureElective') }}
             </label>
+          </div>
+          <!-- 增量 bp：实习期间可修其他课程（选具体课组） -->
+          <div class="permission-l1">
+            <label
+              class="checkbox-row"
+              :class="{ 'is-disabled': permissionsLocked }"
+            >
+              <input
+                v-model="form.allowInternshipConcurrentCourses"
+                type="checkbox"
+                :disabled="permissionsLocked"
+                @change="onInternshipConcurrentChange"
+              />
+              {{ t('courseRegistration.whitelist.perm.allowInternshipConcurrentCourses') }}
+            </label>
+            <div v-if="form.allowInternshipConcurrentCourses" class="section-pick-inline">
+              <div
+                class="tag-field tag-field--single-line"
+                :class="{
+                  'tag-field--empty': !(form.internshipConcurrentSections || []).length,
+                }"
+                @click="openCoursePicker('internshipConcurrent')"
+              >
+                <template v-if="(form.internshipConcurrentSections || []).length">
+                  <span
+                    v-for="ref in form.internshipConcurrentSections"
+                    :key="`${ref.courseCode}::${ref.sectionCode}`"
+                    class="tag-chip"
+                    @click.stop
+                  >
+                    <span
+                      class="tag-chip-text"
+                      :title="sectionTagTitle(ref)"
+                    >{{ sectionTagLabel(ref) }}</span>
+                    <button
+                      type="button"
+                      class="tag-chip-remove"
+                      :aria-label="t('common.delete')"
+                      @click.stop="removeSectionRef('internshipConcurrentSections', ref)"
+                    >
+                      ×
+                    </button>
+                  </span>
+                </template>
+                <span v-else class="tag-placeholder">
+                  {{ t('courseRegistration.whitelist.sectionPickEmpty') }}
+                </span>
+              </div>
+              <button
+                type="button"
+                class="btn btn-default"
+                @click="openCoursePicker('internshipConcurrent')"
+              >
+                {{ t('studentSelect.selectButton') }}
+              </button>
+            </div>
           </div>
         </div>
         <div class="permission-col permission-col--right">
@@ -1016,7 +1148,10 @@ function handleSave() {
                   class="tag-chip"
                   @click.stop
                 >
-                  <span class="tag-chip-text">{{ formatWhitelistSectionTag(ref) }}</span>
+                  <span
+                    class="tag-chip-text"
+                    :title="sectionTagTitle(ref)"
+                  >{{ sectionTagLabel(ref) }}</span>
                   <button
                     type="button"
                     class="tag-chip-remove"
@@ -1043,6 +1178,41 @@ function handleSave() {
       </template>
 
       <template v-if="form.bypassPrerequisite">
+        <!-- 增量 br：同修 / 延后设定环节 -->
+        <div class="prereq-mode-block">
+          <label class="field-label">
+            {{ t('courseRegistration.whitelist.prereqWaiverMode') }}
+            <span class="req">*</span>
+          </label>
+          <div class="prereq-mode-radios" role="radiogroup">
+            <label class="radio-row">
+              <input
+                v-model="form.prereqWaiverMode"
+                type="radio"
+                :value="PREREQ_WAIVER_MODE_CONCURRENT"
+              />
+              <span>
+                <strong>{{ t('courseRegistration.whitelist.prereqWaiverModeConcurrent') }}</strong>
+                <span class="radio-hint">{{
+                  t('courseRegistration.whitelist.prereqWaiverModeConcurrentHint')
+                }}</span>
+              </span>
+            </label>
+            <label class="radio-row">
+              <input
+                v-model="form.prereqWaiverMode"
+                type="radio"
+                :value="PREREQ_WAIVER_MODE_DEFERRED"
+              />
+              <span>
+                <strong>{{ t('courseRegistration.whitelist.prereqWaiverModeDeferred') }}</strong>
+                <span class="radio-hint">{{
+                  t('courseRegistration.whitelist.prereqWaiverModeDeferredHint')
+                }}</span>
+              </span>
+            </label>
+          </div>
+        </div>
         <div class="prereq-row">
           <div class="prereq-col">
             <label class="field-label">
@@ -1456,6 +1626,38 @@ function handleSave() {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.prereq-mode-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.prereq-mode-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.radio-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  color: #374151;
+  cursor: pointer;
+}
+.radio-row input {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+.radio-row strong {
+  font-weight: 600;
+  margin-right: 6px;
+}
+.radio-hint {
+  display: inline;
+  color: #6b7280;
+  font-weight: 400;
 }
 .prereq-row {
   display: grid;

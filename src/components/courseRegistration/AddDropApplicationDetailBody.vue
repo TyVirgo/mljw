@@ -54,6 +54,7 @@ import {
 } from '../../data/courseRegistration/addDropApprovalQueue.js'
 import CourseRegistrationCallout from './CourseRegistrationCallout.vue'
 import AddDropTermCreditStrip from './AddDropTermCreditStrip.vue'
+import { resolveDropRefundNeedText } from '../../data/courseRegistration/addDropPaidRetakeRefund.js'
 import '../../styles/movement-status-badge.css'
 
 const props = defineProps({
@@ -710,6 +711,21 @@ function dropRowLecturer(item) {
   )
 }
 
+/**
+ * 退课行「是否需要退费」文案（增量 dl）
+ * @param {object} item 退课行
+ */
+function dropRowRefundNeed(item) {
+  return resolveDropRefundNeedText(
+    {
+      studentId: app.value?.studentId,
+      courseCode: item?.courseCode || dropRowCode(item),
+      academicSession: app.value?.academicSession || '',
+    },
+    t,
+  )
+}
+
 function dropRowCredits(item) {
   return dash(item?.credits ?? itemByAction('Drop')?.credits)
 }
@@ -989,8 +1005,9 @@ function retakeRowPreviousGrades(item) {
 
     <section v-if="sections.showIII && dropRows.length" class="detail-section">
       <div class="section-bar">{{ sectionBars.drop }}</div>
-      <div class="lines-table-wrap">
-        <table class="lines-table">
+      <!-- 增量 do：有行级操作列时加 --with-decision，避免退费/操作叠字 -->
+      <div class="lines-table-wrap" :class="{ 'lines-table-wrap--with-decision': showLineDecisionColumn }">
+        <table class="lines-table" :class="{ 'lines-table--with-decision': showLineDecisionColumn }">
           <thead>
             <tr>
               <th class="col-index">{{ t('common.serialNo') }}</th>
@@ -1002,6 +1019,8 @@ function retakeRowPreviousGrades(item) {
               <th class="col-week">{{ t('courseRegistration.student.fieldWeekRange') }}</th>
               <th class="col-time">{{ t('courseRegistration.student.fieldClassTimeVenue') }}</th>
               <th class="col-lecturer">{{ t('courseRegistration.student.fieldLecturers') }}</th>
+              <!-- 增量 dl：是否需要退费 -->
+              <th class="col-refund-need">{{ t('courseRegistration.student.fieldDropRefundNeed') }}</th>
               <th v-if="showLineDecisionColumn" class="col-decision">
                 {{ t('courseRegistration.approval.lineDecision') }}
               </th>
@@ -1033,6 +1052,7 @@ function retakeRowPreviousGrades(item) {
                 <template v-else>{{ dropRowTime(item) }}</template>
               </td>
               <td class="col-lecturer" :title="dropRowLecturer(item)">{{ dropRowLecturer(item) }}</td>
+              <td class="col-refund-need">{{ dropRowRefundNeed(item) }}</td>
               <td v-if="showLineDecisionColumn" class="col-decision">
                 <span class="decision-capsule" :class="lineDecisionCapsuleClass(item)">{{
                   lineDecisionLabel(item)
@@ -1083,8 +1103,8 @@ function retakeRowPreviousGrades(item) {
 
     <section v-if="sections.showII && addRows.length" class="detail-section">
       <div class="section-bar">{{ sectionBars.add }}</div>
-      <div class="lines-table-wrap">
-        <table class="lines-table">
+      <div class="lines-table-wrap" :class="{ 'lines-table-wrap--with-decision': showLineDecisionColumn }">
+        <table class="lines-table" :class="{ 'lines-table--with-decision': showLineDecisionColumn }">
           <thead>
             <tr>
               <th class="col-index">{{ t('common.serialNo') }}</th>
@@ -1172,8 +1192,8 @@ function retakeRowPreviousGrades(item) {
 
     <section v-if="sections.showIV && retakeRows.length" class="detail-section">
       <div class="section-bar">{{ sectionBars.retake }}</div>
-      <div class="lines-table-wrap">
-        <table class="lines-table">
+      <div class="lines-table-wrap" :class="{ 'lines-table-wrap--with-decision': showLineDecisionColumn }">
+        <table class="lines-table" :class="{ 'lines-table--with-decision': showLineDecisionColumn }">
           <thead>
             <tr>
               <th class="col-index">{{ t('common.serialNo') }}</th>
@@ -1521,6 +1541,16 @@ function retakeRowPreviousGrades(item) {
   border-radius: 6px;
 }
 
+/* 增量 do：含操作/意见列时允许轻微横滑，避免末列互压 */
+.lines-table-wrap--with-decision {
+  overflow-x: auto;
+}
+
+/* 有决策列时给表硬底宽，min-width 列才生效，否则 fixed+100% 仍挤叠 */
+.lines-table--with-decision {
+  min-width: 1180px;
+}
+
 .lines-table {
   width: 100%;
   table-layout: fixed;
@@ -1597,8 +1627,9 @@ function retakeRowPreviousGrades(item) {
   width: 8%;
 }
 
+/* 增量 dn：略收时间列，给「是否需要退费」腾位，避免 fixed+overflow 裁末列 */
 .lines-table .col-time {
-  width: 32%;
+  width: 26%;
 }
 
 .lines-table .col-retake-original {
@@ -1632,10 +1663,10 @@ function retakeRowPreviousGrades(item) {
   white-space: nowrap;
 }
 
-/* 任课教师：加宽左移，尽量全文少缩写 */
+/* 任课教师：加宽左移，尽量全文少缩写；增量 dn：略收以腾退费列 */
 .lines-table .col-lecturer {
-  width: 16%;
-  min-width: 9em;
+  width: 11%;
+  min-width: 7em;
   max-width: none;
   white-space: normal;
   overflow: visible;
@@ -1644,23 +1675,60 @@ function retakeRowPreviousGrades(item) {
   word-break: break-word;
 }
 
-.lines-table .col-decision {
-  width: 7em;
-  min-width: 6em;
+/**
+ * 是否需要退费（增量 dn / do）
+ * dn：固定最小宽防裁没；do：禁 overflow:visible 外溢叠「操作」；min-width 够六字表头
+ */
+.lines-table .col-refund-need {
+  width: 9%;
+  min-width: 8.5em;
   white-space: nowrap;
-  overflow: visible;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 表头六字尽量完整，不缩成省略号叠邻列 */
+.lines-table th.col-refund-need {
+  overflow: hidden;
   text-overflow: clip;
-  padding-right: 14px;
+  white-space: nowrap;
+}
+
+.lines-table .col-decision {
+  width: 7.5em;
+  min-width: 7em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  padding-right: 10px;
 }
 
 .lines-table .col-line-comment {
   width: 7em;
   min-width: 6em;
   white-space: nowrap;
-  overflow: visible;
+  overflow: hidden;
   text-overflow: clip;
   /* 与决策列拉开间距 */
   padding-left: 12px;
+}
+
+/**
+ * 增量 do：有行级操作列时再收时间/教师，给退费+操作+意见腾位
+ */
+.lines-table--with-decision .col-time {
+  width: 20%;
+}
+
+.lines-table--with-decision .col-lecturer {
+  width: 8%;
+  min-width: 5.5em;
+}
+
+.lines-table--with-decision .col-refund-need {
+  width: 8.5em;
+  min-width: 8.5em;
 }
 
 /* 详情操作列：通过/不通过/驳回彩色胶囊 */

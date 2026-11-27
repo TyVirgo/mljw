@@ -607,3 +607,48 @@
 
 - [x] 106.1 更新 proposal/design/spec（修订 db 浅红底）
 - [x] 106.2 共用网格黄底+红/琥珀虚线（与 register/approval 同步）
+
+## 107. 退课「是否需要退费」列（增量 dl）
+
+- [x] 107.1 更新 proposal/design/spec
+- [x] 107.2 共用退费判定/文案；demo 已缴重修种子
+- [x] 107.3 选课弹框 + 已选退课表 + 详情退课表 + 重提表
+
+## 108. 退费列渲染防卡死（增量 dm）
+
+- [x] 108.1 更新 proposal/design/spec
+- [x] 108.2 去掉 ensure 写回；Map 缓存 O(1) 查表
+
+## 109. 退费列可见性（增量 dn）
+
+- [x] 109.1 更新 proposal/design/spec
+- [x] 109.2 DetailBody / FormSections / Resubmit / CoursePicker：`.col-refund-need` 宽度 + 略收 time/lecturer
+
+## 110. 退费与操作列不重叠（增量 do）
+
+- [x] 110.1 更新 proposal/design/spec
+- [x] 110.2 DetailBody：`--with-decision` 再收列宽；退费/决策禁外溢；wrap 可横滑
+- [x] 110.3 Resubmit 退课表同步防叠
+
+## 111. 左栏收放 + 课表黄虚/红虚（增量 dp）
+
+- [x] 111.1 更新 proposal/design/spec
+- [x] 111.2 申请 FormSections：左栏收起/展开半圆页签
+- [x] 111.3 WeekScheduleGrid addDropPreview：待定黄虚、费用红虚；图例/i18n
+
+## 112. 待定仅黄底 + 收放不遮挡（增量 dq）
+
+- [x] 112.1 更新 proposal/design/spec
+- [x] 112.2 WeekScheduleGrid：待定仅黄底；图例/i18n
+- [x] 112.3 申请：页签挂分缝，收起留窄轨
+
+## 113. 实习课加退互斥（增量 dr）
+
+- [x] 113.1 更新 proposal/design/spec
+- [x] 113.2 internship 规则模块 + demo 标记
+- [x] 113.3 选课确认/提交校验与提示
+
+## 114. 先修豁免同修校验（增量 ds）
+
+- [x] 114.1 更新 proposal/design/spec
+- [x] 114.2 prereqWaiverRules + 加课确认/提交接线

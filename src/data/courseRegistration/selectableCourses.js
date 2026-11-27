@@ -441,6 +441,8 @@ const initialCourses = [
     credits: 2,
     type: 'CORE',
     sourceType: 'required',
+    /** 增量 dr：实习课标记 */
+    isInternship: true,
     isHot: false,
     rating: 4,
     sectionCount: 2,

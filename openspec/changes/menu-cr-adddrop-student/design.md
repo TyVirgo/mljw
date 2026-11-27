@@ -144,3 +144,11 @@
 126. **预览未确定浅黄（增量 cz）：** `WeekScheduleGrid`：未确定加课/重修/本轮选择统一浅黄底；加课黄虚线；重修一律红虚线；加课有费用亦红虚线。slot 增 `hasFee`；`buildAddDropApplicationSchedulePreview` 重修强制 fee、加课按 fee/amount/billableCredits。图例 swatch 同步；旧绿加/橙重修样式标弃用覆盖。
 127. **黄/红虚线加强（增量 db）：** 无费用加课/本轮：浅黄底 + 3px 琥珀虚线；重修/费用：浅红底 + 3px 红虚线；图例同步（对齐 register db）。
 128. **未确认统一黄底（增量 de）：** 修订 db：未确认一律黄底；有费用/重修仅加深红虚线边框（底仍黄）。已确认深蓝/浅蓝实心。对齐 register/approval de。
+129. **退课「是否需要退费」列（增量 dl）：** 共用 `resolveDropRefundNeedText`（基于 `paymentLines` 已缴+Retake/`paidRetakeCurrentTerm`，对齐审批 `isPaidCurrentTermRetakeCourse`）。退课选课弹框末列、申请已选退课表（操作前）、详情 SECTION 退课表（任课教师后）均展示：有退费→`formatAmountRmb`；无→「否」。demo 为在读可退课补已缴重修种子。
+130. **退费列渲染性能（增量 dm）：** `addDropPaidRetakeRefund` 只读 `paymentLines`，MUST NOT 调 `ensureStudentCoursePaymentSeeded`。`buildPaidRetakeRefundAmountMap` 按学号|学期缓存；行级 O(1)。模板避免无意义重复重算时可依赖该缓存。
+131. **退费列可见性（增量 dn）：** 详情/已选/重提/选课弹框退课表：为 `.col-refund-need` 设 `width`/`min-width`（约 7–8em），略收 `.col-time` / `.col-lecturer`，避免 fixed 布局下末列宽≈0 且 wrap `overflow-x:hidden` 裁切。不改判定逻辑。
+132. **退费与操作列不重叠（增量 do）：** 详情 `showLineDecisionColumn` 时表加 `lines-table--with-decision`：再收 time/lecturer；`.col-refund-need` `min-width`≥约 8.5em（六字表头）；退费/决策列 MUST NOT `overflow:visible` 外溢叠邻列；wrap 可 `overflow-x:auto`。重提退课表同步。
+133. **左栏收放 + 课表黄虚/红虚两档（增量 dp）：** 申请分栏左栏（学分+课表信息）可整栏收起：splitter 旁半圆页签（样式对齐 `CollapsibleTreePanel`），收起后右栏拉满、页签 › 可再展开；拖拽比例收起前可记、展开还原。`WeekScheduleGrid` addDropPreview：加课/重修统一浅黄底；无费用待定申请→黄/琥珀虚线；`hasFee` 费用课程→红虚线（红虚仅看 hasFee，不再「重修必红」）。图例改为「待定申请（黄虚线）」「费用课程（红虚线）」，去掉加课/重修分色图例对立。
+134. **待定仅黄底 + 收放不遮挡（增量 dq）：** 修订 dp：无费用待定申请 MUST 仅浅黄底、无虚线描边；图例「待定申请（黄底）」。费用仍红虚。页签移到 splitter/窄轨：收起时左栏为 0、分缝留约 16px 放 ›，MUST NOT 叠在右表勾选列上；展开时 ‹ 挂在分割线上。
+135. **实习课加退规则（增量 dr）：** `isInternship` 标记（demo INT300）。持有实习且无白名单 `allowInternshipConcurrentCourses`（或课不在清单）→ 禁加/重修非实习课。加/重修实习时，本学期仍有其他非实习课（含无排课，扣同单退课后）→ 拦截并提示须先退掉。仅加退课/重修申请路径。
+136. **先修豁免同修校验（增量 ds / 文案 bu）：** 同修=本学期同时选择未通过先修与进阶；加课确认/提交时，豁免清单内进阶课（投影后仍持有）的未通过先修 MUST 落在「本学期在读 − 拟退 + 拟加」。延后=本学期先选进阶、后续再选先修，不额外约束。模块 `prereqWaiverRules.js`。

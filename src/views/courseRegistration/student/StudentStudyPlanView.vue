@@ -13,7 +13,7 @@ import '../../../styles/list-page-search.css'
 import '../../../styles/course-registration-list.css'
 import '../../../styles/course-registration-student.css'
 
-const { t, isZh } = useAppI18n()
+const { t } = useAppI18n()
 
 /** summary | detail */
 const viewMode = ref('summary')
@@ -201,11 +201,9 @@ function formatGpa(gpa) {
                   <th>{{ t('courseRegistration.student.studyPlan.dColCode') }}</th>
                   <th>{{ t('courseRegistration.student.studyPlan.dColName') }}</th>
                   <th>{{ t('courseRegistration.student.studyPlan.dColCredits') }}</th>
-                  <th>{{ t('courseRegistration.student.studyPlan.dColGrade') }}</th>
                   <th>{{ t('courseRegistration.student.studyPlan.dColGp') }}</th>
                   <th>{{ t('courseRegistration.student.studyPlan.dColStatus') }}</th>
-                  <th>{{ t('courseRegistration.student.studyPlan.dColAttempt') }}</th>
-                  <th>{{ t('courseRegistration.student.studyPlan.dColRemark') }}</th>
+                  <th>{{ t('courseRegistration.student.studyPlan.dColStudyMode') }}</th>
                   <th>{{ t('courseRegistration.student.studyPlan.dColGpa') }}</th>
                 </tr>
               </thead>
@@ -229,19 +227,19 @@ function formatGpa(gpa) {
                       <td colspan="2" class="session-credit-sum">
                         {{ t('courseRegistration.student.studyPlan.sessionCredits', { n: session.creditSum }) }}
                       </td>
-                      <td colspan="6"></td>
+                      <!-- 增量 bt：学分+绩点+状态+修读方式 共 4 列占位 -->
+                      <td colspan="4"></td>
                       <td>{{ formatGpa(session.gpa) }}</td>
                     </tr>
                     <tr
                       v-for="line in session.lines"
-                      :key="`${session.academicSession}-${line.courseCode}-${line.grade}`"
+                      :key="`${session.academicSession}-${line.courseCode}-${line.studyMode || line.grade}`"
                       :class="{ 'is-fail': line.status === 'Fail' }"
                     >
                       <td>{{ session.academicSession }}</td>
                       <td>{{ line.courseCode }}</td>
                       <td class="col-name">{{ line.courseName }}</td>
                       <td>{{ line.credits }}</td>
-                      <td>{{ isZh && line.gradeZh ? line.gradeZh : line.grade }}</td>
                       <td>{{ line.gradePoint != null ? line.gradePoint : 'N/A' }}</td>
                       <td :class="{ 'status-fail': line.status === 'Fail', 'status-pass': line.status === 'Pass' }">
                         {{
@@ -250,8 +248,7 @@ function formatGpa(gpa) {
                             : t('courseRegistration.student.studyPlan.statusPass')
                         }}
                       </td>
-                      <td :class="{ 'attempt-pass': line.status === 'Pass' }">{{ line.attemptTimes }}</td>
-                      <td>{{ line.remark || '—' }}</td>
+                      <td>{{ line.studyMode || 'normal' }}</td>
                       <td></td>
                     </tr>
                   </template>
@@ -471,6 +468,7 @@ function formatGpa(gpa) {
   font-weight: 600;
 }
 
+/* @deprecated 增量 bt：修读次数列已移除，保留选择器避免历史样式引用报错 */
 .study-plan-detail-table .attempt-pass {
   background: #dcfce7;
 }

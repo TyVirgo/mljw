@@ -51,6 +51,7 @@ import {
 } from '../../data/courseRegistration/selectableCourses.js'
 import AttachmentPreviewTrigger from '../common/AttachmentPreviewTrigger.vue'
 import AddDropTermCreditStrip from './AddDropTermCreditStrip.vue'
+import { resolveDropRefundNeedText } from '../../data/courseRegistration/addDropPaidRetakeRefund.js'
 
 const MAX_DROP_ATTACHMENTS = 5
 
@@ -149,6 +150,24 @@ const splitRootRef = ref(null)
 const leftWidthPercent = ref(SPLIT_LEFT_DEFAULT_PERCENT)
 /** 是否正在拖拽分栏 */
 const isSplitDragging = ref(false)
+/** 增量 dp：左栏课表信息区是否收起 */
+const leftPaneCollapsed = ref(false)
+/** 收起前记住的左栏宽度，展开时还原 */
+const leftWidthBeforeCollapse = ref(SPLIT_LEFT_DEFAULT_PERCENT)
+
+/**
+ * 切换左栏课表信息区收起/展开
+ */
+function toggleLeftPaneCollapsed() {
+  if (leftPaneCollapsed.value) {
+    leftPaneCollapsed.value = false
+    leftWidthPercent.value = clampSplitLeftPercent(leftWidthBeforeCollapse.value)
+    return
+  }
+  leftWidthBeforeCollapse.value = leftWidthPercent.value
+  leftPaneCollapsed.value = true
+  teardownSplitDragListeners()
+}
 
 /** 拖拽过程中挂在 window 上的监听，卸载时清理 */
 let splitPointerMoveHandler = null
@@ -189,6 +208,7 @@ function teardownSplitDragListeners() {
  * @param {PointerEvent} event
  */
 function onSplitterPointerDown(event) {
+  if (leftPaneCollapsed.value) return
   if (event.button != null && event.button !== 0) return
   event.preventDefault()
   const root = splitRootRef.value
@@ -982,6 +1002,21 @@ function dropLineRemoveInfo(line) {
 }
 
 /**
+ * 退课行「是否需要退费」文案（增量 dl）
+ * @param {object} line 拟退课行
+ */
+function dropLineRefundNeedLabel(line) {
+  return resolveDropRefundNeedText(
+    {
+      studentId: props.studentFields?.studentId,
+      courseCode: line?.courseCode,
+      academicSession: props.form?.academicSession || '',
+    },
+    t,
+  )
+}
+
+/**
  * 拟退移除置灰时的 tooltip 文案
  * @param {object} line 拟退行
  */
@@ -1011,14 +1046,18 @@ function feeStreamLabel(stream) {
   <div
     ref="splitRootRef"
     class="adddrop-sections adddrop-sections--split"
-    :class="{ 'is-split-dragging': isSplitDragging }"
+    :class="{
+      'is-split-dragging': isSplitDragging,
+      'is-left-collapsed': leftPaneCollapsed,
+    }"
   >
     <aside
       class="adddrop-sections__left"
       aria-label="credit and schedule preview"
-      :style="{ width: `${leftWidthPercent}%` }"
+      :class="{ 'is-collapsed': leftPaneCollapsed }"
+      :style="leftPaneCollapsed ? undefined : { width: `${leftWidthPercent}%` }"
     >
-      <div class="adddrop-sections__left-scroll">
+      <div v-show="!leftPaneCollapsed" class="adddrop-sections__left-scroll">
         <div v-if="termCreditStrip" class="adddrop-form-credit-strip">
           <AddDropTermCreditStrip
             :strip="termCreditStrip"
@@ -1037,21 +1076,60 @@ function feeStreamLabel(stream) {
       </div>
     </aside>
 
-    <!-- 增量 bz：左右宽度拖拽条；双击恢复默认 -->
+    <!--
+      增量 bz/dq：分缝可拖拽；页签挂在分缝上。
+      收起时分缝变窄轨放 ›，不叠右栏内容。
+    -->
     <div
       class="adddrop-sections__splitter"
+      :class="{ 'is-collapse-rail': leftPaneCollapsed }"
       role="separator"
       aria-orientation="vertical"
       :aria-valuenow="Math.round(leftWidthPercent)"
       :aria-valuemin="SPLIT_LEFT_MIN_PERCENT"
       :aria-valuemax="SPLIT_LEFT_MAX_PERCENT"
-      :aria-label="t('courseRegistration.student.splitPaneDragLabel')"
-      :title="t('courseRegistration.student.splitPaneDragHint')"
-      tabindex="0"
+      :aria-label="
+        leftPaneCollapsed
+          ? t('courseRegistration.student.splitPaneExpand')
+          : t('courseRegistration.student.splitPaneDragLabel')
+      "
+      :title="
+        leftPaneCollapsed
+          ? t('courseRegistration.student.splitPaneExpand')
+          : t('courseRegistration.student.splitPaneDragHint')
+      "
+      :tabindex="leftPaneCollapsed ? -1 : 0"
       @pointerdown="onSplitterPointerDown"
       @dblclick="resetSplitRatio"
       @keydown="onSplitterKeydown"
-    />
+    >
+      <button
+        type="button"
+        class="split-pane-toggle"
+        :class="{ 'is-collapsed': leftPaneCollapsed }"
+        :aria-expanded="leftPaneCollapsed ? 'false' : 'true'"
+        :aria-label="
+          leftPaneCollapsed
+            ? t('courseRegistration.student.splitPaneExpand')
+            : t('courseRegistration.student.splitPaneCollapse')
+        "
+        :title="
+          leftPaneCollapsed
+            ? t('courseRegistration.student.splitPaneExpand')
+            : t('courseRegistration.student.splitPaneCollapse')
+        "
+        @click.stop="toggleLeftPaneCollapsed"
+        @pointerdown.stop
+      >
+        <span class="split-pane-toggle-rail" aria-hidden="true"></span>
+        <span class="split-pane-toggle-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline v-if="leftPaneCollapsed" points="9 18 15 12 9 6" />
+            <polyline v-else points="15 18 9 12 15 6" />
+          </svg>
+        </span>
+      </button>
+    </div>
 
     <div class="adddrop-sections__right">
       <div class="adddrop-sections__right-pin">
@@ -1285,6 +1363,8 @@ function feeStreamLabel(stream) {
                   <th class="col-type">{{ t('courseRegistration.courses.type') }}</th>
                   <th class="col-credits">{{ t('courseRegistration.courses.credits') }}</th>
                   <th class="col-time">{{ t('courseRegistration.student.fieldClassTimeVenue') }}</th>
+                  <!-- 增量 dl：是否需要退费（操作列之前） -->
+                  <th class="col-refund-need">{{ t('courseRegistration.student.fieldDropRefundNeed') }}</th>
                   <th class="col-op">{{ t('common.actions') }}</th>
                 </tr>
               </thead>
@@ -1314,6 +1394,9 @@ function feeStreamLabel(stream) {
                     </template>
                     <template v-else>—</template>
                   </td>
+                  <td class="col-refund-need">
+                    {{ dropLineRefundNeedLabel(line) }}
+                  </td>
                   <td class="col-op op-cell">
                     <!-- 增量 x：加课/重修依赖本拟退时置灰 + tooltip -->
                     <button
@@ -1329,7 +1412,7 @@ function feeStreamLabel(stream) {
                   </td>
                 </tr>
                 <tr v-if="!(form.dropLines || []).length">
-                  <td colspan="8" class="empty-cell">{{ t('courseRegistration.student.selectCourse') }}</td>
+                  <td colspan="9" class="empty-cell">{{ t('courseRegistration.student.selectCourse') }}</td>
                 </tr>
               </tbody>
             </table>
@@ -1968,9 +2051,20 @@ function feeStreamLabel(stream) {
   flex-direction: column;
   padding-right: 4px;
   box-sizing: border-box;
+  transition: width 0.22s ease;
 }
 
-/* 增量 bz：左右拖拽分栏滑块 */
+/* 增量 dq：收起后左栏占位为 0，页签改由分缝窄轨承载 */
+.adddrop-sections__left.is-collapsed {
+  width: 0 !important;
+  min-width: 0;
+  padding-right: 0;
+  overflow: hidden;
+  flex: 0 0 0;
+  pointer-events: none;
+}
+
+/* 增量 bz/dq：左右拖拽分栏滑块；页签居中挂在分缝上 */
 .adddrop-sections__splitter {
   flex: 0 0 8px;
   width: 8px;
@@ -1983,6 +2077,87 @@ function feeStreamLabel(stream) {
   border: none;
   padding: 0;
   outline: none;
+  z-index: 4;
+}
+
+/* 增量 dq：收起后分缝变窄轨，专放 ›，不压右栏 */
+.adddrop-sections__splitter.is-collapse-rail {
+  flex: 0 0 16px;
+  width: 16px;
+  margin: 0;
+  cursor: default;
+}
+
+/**
+ * 增量 dp/dq：半圆收起/展开页签挂在分缝中央（对齐 CollapsibleTreePanel）
+ */
+.split-pane-toggle {
+  --toggle-w: 14px;
+  --toggle-h: 36px;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  width: var(--toggle-w);
+  height: var(--toggle-h);
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.split-pane-toggle-rail {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    background 0.18s ease;
+}
+
+.split-pane-toggle-icon {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: #64748b;
+  transition: color 0.18s ease, transform 0.18s ease;
+}
+
+.split-pane-toggle-icon svg {
+  width: 9px;
+  height: 9px;
+}
+
+.split-pane-toggle:hover .split-pane-toggle-rail {
+  border-color: #93c5fd;
+  background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+  box-shadow: 0 1px 6px rgba(37, 99, 235, 0.14);
+}
+
+.split-pane-toggle:hover .split-pane-toggle-icon {
+  color: #2563eb;
+}
+
+.split-pane-toggle:active .split-pane-toggle-icon {
+  transform: scale(0.92);
+}
+
+.split-pane-toggle:focus-visible {
+  outline: none;
+}
+
+.split-pane-toggle:focus-visible .split-pane-toggle-rail {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
 }
 
 .adddrop-sections__splitter::before {
@@ -1995,6 +2170,10 @@ function feeStreamLabel(stream) {
   transform: translateX(-50%);
   background: #e5e7eb;
   transition: background 0.12s ease, width 0.12s ease;
+}
+
+.adddrop-sections__splitter.is-collapse-rail::before {
+  display: none;
 }
 
 .adddrop-sections__splitter:hover::before,
@@ -2557,8 +2736,22 @@ textarea.form-control {
   width: 6%;
 }
 
+/* 增量 dn：略收时间列，给退费列腾位 */
 .lines-table .col-time {
-  width: 28%;
+  width: 22%;
+}
+
+/**
+ * 是否需要退费（增量 dn）
+ * 申请已选退课表：操作列之前，固定最小宽防裁切
+ */
+.lines-table .col-refund-need {
+  width: 8%;
+  min-width: 7em;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+  font-variant-numeric: tabular-nums;
 }
 
 .lines-table .col-op {

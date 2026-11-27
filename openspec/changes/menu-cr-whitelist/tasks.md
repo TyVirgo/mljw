@@ -27,3 +27,23 @@
 - [x] 5.2 换组 i18n；新权限+表单展开；队列读写
 - [x] 5.3 加课计费按白名单额外付费额度封顶（demo）
 
+## 6. 实习期间可修其他课（增量 bp）
+
+- [x] 6.1 更新 proposal/design/spec
+- [x] 6.2 权限键 + 表单勾选选课 + 队列读写/i18n
+
+## 7. 选课标签课程名+分组全程（增量 bq）
+
+- [x] 7.1 更新 proposal/design/spec
+- [x] 7.2 formatWhitelistSectionTag 反查课名 + formatCourseSectionName；抽屉三处传 t / title
+
+## 8. 先修豁免同修/延后（增量 br）
+
+- [x] 8.1 更新 proposal/design/spec
+- [x] 8.2 权限 prereqWaiverMode 存读 + 表单单选 + i18n
+
+## 9. 同修/延后说明文案（增量 bu）
+
+- [x] 9.1 更新 proposal/design/spec 叙述
+- [x] 9.2 i18n hint / formHint / 加课拦截文案对齐
+

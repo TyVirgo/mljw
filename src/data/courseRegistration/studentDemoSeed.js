@@ -288,7 +288,7 @@ export const DEMO_REQUIRED_COURSES = [
     isRetake: false,
   },
   /**
-   * 无排课时段实习课：我的选课 list 有行，课表不画格
+   * 无排课时段实习课：我的选课 list 有行、课表不画格；增量 dr 标记 isInternship
    */
   {
     courseId: 'course-int300',
@@ -297,6 +297,8 @@ export const DEMO_REQUIRED_COURSES = [
     courseNameEn: 'Professional Internship',
     credits: 2,
     type: 'CORE',
+    /** 实习课：逻辑占 Mon–Fri 全天，课表不画格 */
+    isInternship: true,
     sectionId: 'sec-int300-1',
     sectionCode: '01',
     time: '',

@@ -50,6 +50,7 @@ import {
   resolveRetakeStudyModeKey,
   studyModeLabel,
 } from '../../data/courseRegistration/studyMode.js'
+import { resolveDropRefundNeedText } from '../../data/courseRegistration/addDropPaidRetakeRefund.js'
 
 const props = defineProps({
   visible: Boolean,
@@ -174,9 +175,27 @@ const SPLIT_LEFT_MAX_PERCENT = 52
 const splitRootRef = ref(null)
 const leftWidthPercent = ref(SPLIT_LEFT_DEFAULT_PERCENT)
 const isSplitDragging = ref(false)
+/** 增量 dp：左栏课表信息区是否收起 */
+const leftPaneCollapsed = ref(false)
+/** 收起前记住的左栏宽度，展开时还原 */
+const leftWidthBeforeCollapse = ref(SPLIT_LEFT_DEFAULT_PERCENT)
 /** 拖拽过程中挂在 window 上的监听 */
 let splitPointerMoveHandler = null
 let splitPointerUpHandler = null
+
+/**
+ * 切换左栏课表信息区收起/展开
+ */
+function toggleLeftPaneCollapsed() {
+  if (leftPaneCollapsed.value) {
+    leftPaneCollapsed.value = false
+    leftWidthPercent.value = clampSplitLeftPercent(leftWidthBeforeCollapse.value)
+    return
+  }
+  leftWidthBeforeCollapse.value = leftWidthPercent.value
+  leftPaneCollapsed.value = true
+  teardownSplitDragListeners()
+}
 
 /**
  * 将左栏百分比限制在允许范围内
@@ -213,6 +232,7 @@ function teardownSplitDragListeners() {
  * @param {PointerEvent} event
  */
 function onSplitterPointerDown(event) {
+  if (leftPaneCollapsed.value) return
   if (event.button != null && event.button !== 0) return
   event.preventDefault()
   const root = splitRootRef.value
@@ -487,6 +507,23 @@ function dash(v) {
 
 function itemWeekRange(item) {
   return dash(item?.weekRange)
+}
+
+/**
+ * 审批行「是否需要退费」：仅退课行有金额/否，其它 —
+ * @param {object} item 申请行
+ */
+function itemDropRefundNeedLabel(item) {
+  const action = String(item?.action || '').trim()
+  if (action !== 'Drop') return '—'
+  return resolveDropRefundNeedText(
+    {
+      studentId: props.application?.studentId,
+      courseCode: item?.courseCode,
+      academicSession: props.application?.academicSession || '',
+    },
+    t,
+  )
 }
 
 function itemLecturer(item) {
@@ -1157,14 +1194,18 @@ function seatCapacityTone(item) {
             v-if="showLineOps"
             ref="splitRootRef"
             class="approval-split"
-            :class="{ 'is-split-dragging': isSplitDragging }"
+            :class="{
+              'is-split-dragging': isSplitDragging,
+              'is-left-collapsed': leftPaneCollapsed,
+            }"
           >
             <aside
               class="approval-split__left"
               aria-label="schedule preview and course info"
-              :style="{ width: `${leftWidthPercent}%` }"
+              :class="{ 'is-collapsed': leftPaneCollapsed }"
+              :style="leftPaneCollapsed ? undefined : { width: `${leftWidthPercent}%` }"
             >
-              <div class="approval-split__left-scroll">
+              <div v-show="!leftPaneCollapsed" class="approval-split__left-scroll">
                 <!-- 增量 cx：课程信息置顶；课表+tip 在下（tip 仍贴课表） -->
                 <div class="approval-split__course-info">
                   <div class="lines-table-wrap lines-table-wrap--left-info">
@@ -1233,20 +1274,59 @@ function seatCapacityTone(item) {
               </div>
             </aside>
 
+            <!--
+              增量 dq：页签挂分缝；收起变窄轨放 ›，不挡右表勾选
+            -->
             <div
               class="approval-split__splitter"
+              :class="{ 'is-collapse-rail': leftPaneCollapsed }"
               role="separator"
               aria-orientation="vertical"
               :aria-valuenow="Math.round(leftWidthPercent)"
               :aria-valuemin="SPLIT_LEFT_MIN_PERCENT"
               :aria-valuemax="SPLIT_LEFT_MAX_PERCENT"
-              :aria-label="t('courseRegistration.student.splitPaneDragLabel')"
-              :title="t('courseRegistration.student.splitPaneDragHint')"
-              tabindex="0"
+              :aria-label="
+                leftPaneCollapsed
+                  ? t('courseRegistration.student.splitPaneExpand')
+                  : t('courseRegistration.student.splitPaneDragLabel')
+              "
+              :title="
+                leftPaneCollapsed
+                  ? t('courseRegistration.student.splitPaneExpand')
+                  : t('courseRegistration.student.splitPaneDragHint')
+              "
+              :tabindex="leftPaneCollapsed ? -1 : 0"
               @pointerdown="onSplitterPointerDown"
               @dblclick="resetSplitRatio"
               @keydown="onSplitterKeydown"
-            />
+            >
+              <button
+                type="button"
+                class="split-pane-toggle"
+                :class="{ 'is-collapsed': leftPaneCollapsed }"
+                :aria-expanded="leftPaneCollapsed ? 'false' : 'true'"
+                :aria-label="
+                  leftPaneCollapsed
+                    ? t('courseRegistration.student.splitPaneExpand')
+                    : t('courseRegistration.student.splitPaneCollapse')
+                "
+                :title="
+                  leftPaneCollapsed
+                    ? t('courseRegistration.student.splitPaneExpand')
+                    : t('courseRegistration.student.splitPaneCollapse')
+                "
+                @click.stop="toggleLeftPaneCollapsed"
+                @pointerdown.stop
+              >
+                <span class="split-pane-toggle-rail" aria-hidden="true"></span>
+                <span class="split-pane-toggle-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline v-if="leftPaneCollapsed" points="9 18 15 12 9 6" />
+                    <polyline v-else points="15 18 9 12 15 6" />
+                  </svg>
+                </span>
+              </button>
+            </div>
 
             <div class="approval-split__right">
               <!-- 增量 ct：图示1（学分要求+蓝 tip）上钉，不进 right-scroll -->
@@ -1314,6 +1394,8 @@ function seatCapacityTone(item) {
                           <th class="col-week">{{ t('courseRegistration.student.fieldWeekRange') }}</th>
                           <th class="col-time">{{ t('courseRegistration.student.fieldClassTimeVenue') }}</th>
                           <th class="col-lecturer">{{ t('courseRegistration.student.fieldLecturers') }}</th>
+                          <!-- 增量 dl：是否需要退费（退课行金额/否；其它 —） -->
+                          <th class="col-refund-need">{{ t('courseRegistration.student.fieldDropRefundNeed') }}</th>
                           <th class="col-seats">{{ t('courseRegistration.student.pickerSeatCapacityHeader') }}</th>
                           <th class="col-op">{{ t('courseRegistration.approval.lineDecision') }}</th>
                           <th class="col-line-comment">{{ t('courseRegistration.approval.lineCommentColumn') }}</th>
@@ -1360,6 +1442,9 @@ function seatCapacityTone(item) {
                             <template v-else>—</template>
                           </td>
                           <td class="col-lecturer" :title="itemLecturer(item)">{{ itemLecturer(item) }}</td>
+                          <td class="col-refund-need">
+                            {{ itemDropRefundNeedLabel(item) }}
+                          </td>
                           <td class="col-seats" :title="seatCapacityLabel(item)">
                             <span class="seat-status" :class="seatCapacityTone(item)">
                               {{ seatCapacityLabel(item) }}
@@ -1828,6 +1913,17 @@ function seatCapacityTone(item) {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+  transition: width 0.22s ease;
+}
+
+/* 增量 dq：收起后左栏占位为 0，页签由分缝窄轨承载 */
+.approval-split__left.is-collapsed {
+  width: 0 !important;
+  min-width: 0;
+  padding-right: 0;
+  overflow: hidden;
+  flex: 0 0 0;
+  pointer-events: none;
 }
 
 .approval-split__left-scroll {
@@ -1949,6 +2045,15 @@ function seatCapacityTone(item) {
   border: none;
   padding: 0;
   outline: none;
+  z-index: 4;
+}
+
+/* 增量 dq：收起后分缝变窄轨，专放 › */
+.approval-split__splitter.is-collapse-rail {
+  flex: 0 0 16px;
+  width: 16px;
+  margin: 0;
+  cursor: default;
 }
 
 .approval-split__splitter::before {
@@ -1963,11 +2068,87 @@ function seatCapacityTone(item) {
   transition: background 0.12s ease, width 0.12s ease;
 }
 
+.approval-split__splitter.is-collapse-rail::before {
+  display: none;
+}
+
 .approval-split__splitter:hover::before,
 .approval-split__splitter:focus-visible::before,
 .approval-split.is-split-dragging .approval-split__splitter::before {
   width: 2px;
   background: #60a5fa;
+}
+
+/**
+ * 增量 dq：半圆页签居中挂在分缝上（与申请同源）
+ */
+.split-pane-toggle {
+  --toggle-w: 14px;
+  --toggle-h: 36px;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  width: var(--toggle-w);
+  height: var(--toggle-h);
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.split-pane-toggle-rail {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    background 0.18s ease;
+}
+
+.split-pane-toggle-icon {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: #64748b;
+  transition: color 0.18s ease, transform 0.18s ease;
+}
+
+.split-pane-toggle-icon svg {
+  width: 9px;
+  height: 9px;
+}
+
+.split-pane-toggle:hover .split-pane-toggle-rail {
+  border-color: #93c5fd;
+  background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+  box-shadow: 0 1px 6px rgba(37, 99, 235, 0.14);
+}
+
+.split-pane-toggle:hover .split-pane-toggle-icon {
+  color: #2563eb;
+}
+
+.split-pane-toggle:active .split-pane-toggle-icon {
+  transform: scale(0.92);
+}
+
+.split-pane-toggle:focus-visible {
+  outline: none;
+}
+
+.split-pane-toggle:focus-visible .split-pane-toggle-rail {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
 }
 
 .approval-split__right {
@@ -2274,6 +2455,14 @@ function seatCapacityTone(item) {
   word-break: break-word;
 }
 
+/** 是否需要退费（增量 dn）：通用列宽，供非 --full 表继承 */
+.col-refund-need {
+  width: 7.5em;
+  min-width: 7em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .col-seats {
   width: 9.5em;
   min-width: 9em;
@@ -2462,14 +2651,33 @@ function seatCapacityTone(item) {
   min-width: 0;
 }
 
+/* 增量 dn：略收时间/教师，给「是否需要退费」腾位 */
 .lines-table--full .col-time {
-  width: 14.5%;
+  width: 12%;
   max-width: none;
 }
 
 .lines-table--full .col-lecturer {
-  width: 10%;
+  width: 8%;
   white-space: nowrap;
+}
+
+/**
+ * 是否需要退费（增量 dn / do）
+ * 右表在任课教师与操作之间；do：略加宽并禁外溢叠操作列
+ */
+.lines-table--full .col-refund-need {
+  width: 8%;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.lines-table--full th.col-refund-need {
+  overflow: hidden;
+  text-overflow: clip;
 }
 
 /* 增量 cp：名额列加宽，表头「可选名额/总名额」尽量完整 */

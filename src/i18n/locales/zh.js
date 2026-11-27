@@ -2375,7 +2375,7 @@ export default {
       inviteHoursUnit: '小时',
       capacityHint: '加课申请不可突破课程/分组原有容量；白名单不自动通过审批或缴费。',
       formHint:
-        '① 新增须先选择学生，再配置权限。\n② 左列展示申请窗口时段，并配置「换组 / 先修豁免 / 超毕业选修付费 / 退课低于12 / 未来学期必修·选修」（默认窗口期内生效，不配延期小时）。\n③ 右列「允许加退课/重修申请」为学期申请窗口外的延期开门（默认不勾选；勾选后设延期申请时长）；其下二级仅「可加课 / 可退课 / 可重修」。\n④ 「课程豁免先修课」所选为要豁免先修要求的目标课程（非先修课本身），仅作用于加课申请；在线选课仍校验先修。\n⑤ 「允许添加超出毕业学分的选修课付费申请」勾选后须填 GE/ME 额外付费学分并选 ME 课程组类别；超毕业部分按超额计费且不超过开通额度。\n⑥ 「允许添加未来学期必修课申请」须在下方选择具体课号+分组；仅清单内分组进入加课池。\n⑦ 「允许添加未来学期选修课申请」须分别填写 GE/ME 学分，并选择 ME 课程组类别。\n⑧ 「退课允许低于12学分」仅作用于纯退课申请，勾选后须设学分最低为 X 分，退课后净学分不得低于 X。',
+        '① 新增须先选择学生，再配置权限。\n② 左列展示申请窗口时段，并配置「换组 / 先修豁免 / 超毕业选修付费 / 退课低于12 / 未来学期必修·选修」（默认窗口期内生效，不配延期小时）。\n③ 右列「允许加退课/重修申请」为学期申请窗口外的延期开门（默认不勾选；勾选后设延期申请时长）；其下二级仅「可加课 / 可退课 / 可重修」。\n④ 「课程豁免先修课」所选为要豁免先修要求的目标课程（非先修课本身），仅作用于加课申请；在线选课仍校验先修。须设定「同修约束」（本学期同时选择未通过的先修课和进阶课）或「延后补修」（本学期先选进阶课，后续再选未通过的先修课）。\n⑤ 「允许添加超出毕业学分的选修课付费申请」勾选后须填 GE/ME 额外付费学分并选 ME 课程组类别；超毕业部分按超额计费且不超过开通额度。\n⑥ 「允许添加未来学期必修课申请」须在下方选择具体课号+分组；仅清单内分组进入加课池。\n⑦ 「允许添加未来学期选修课申请」须分别填写 GE/ME 学分，并选择 ME 课程组类别。\n⑧ 「退课允许低于12学分」仅作用于纯退课申请，勾选后须设学分最低为 X 分，退课后净学分不得低于 X。',
       futureElectiveConfigLabel: '未来学期选修额度',
       futureElectiveGeGroupHint:
         'GE：符合该生选课范围的公共选修视为一个大课程组，只需填写学分。',
@@ -2448,6 +2448,14 @@ export default {
       prereqSelectAllPage: '全选本页',
       prereqValidUntil: '先修豁免学年学期',
       prereqValidUntilHint: '',
+      /** 增量 br：先修豁免设定环节 */
+      prereqWaiverMode: '设定环节',
+      prereqWaiverModeConcurrent: '同修约束',
+      prereqWaiverModeConcurrentHint: '本学期同时选择未通过的先修课和进阶课',
+      prereqWaiverModeDeferred: '延后补修',
+      prereqWaiverModeDeferredHint: '本学期先选进阶课，后续再选未通过的先修课',
+      prereqWaiverModeConcurrentShort: '同修',
+      prereqWaiverModeDeferredShort: '延后',
       perm: {
         supplement: '允许加退课/重修申请',
         canAdd: '可加课',
@@ -2461,7 +2469,11 @@ export default {
         allowGradExcessPaidElective: '允许添加超出毕业学分的选修课付费申请',
         allowDropBelowCreditMin: '退课允许低于12学分',
         allowCoreSectionSwitch: '本学期必修课加退允许换组',
+        /** 增量 bp：实习期间可修其他课 */
+        allowInternshipConcurrentCourses: '允许学生实习期间修读其他课程',
       },
+      internshipConcurrentPickTitle: '选择实习期间允许修读的课程分组',
+      internshipConcurrentSectionsRequired: '请至少选择一门实习期间允许修读的课程分组',
       /** 与 perm.allowDropBelowCreditMin 拼成「…，学分最低为 X 分」 */
       dropBelowMinInlineSep: '，',
     },
@@ -3497,10 +3509,15 @@ export default {
         dColCode: '课号',
         dColName: '课程名称',
         dColCredits: '学分',
+        /** @deprecated 增量 bt：明细表已去掉成绩列 */
         dColGrade: '成绩',
         dColGp: '绩点',
         dColStatus: '状态',
+        /** 增量 bt：修读方式（normal / retake F / retake M） */
+        dColStudyMode: '修读方式',
+        /** @deprecated 增量 bt：明细表已去掉修读次数列 */
         dColAttempt: '修读次数',
+        /** @deprecated 增量 bt：明细表已去掉备注列 */
         dColRemark: '备注',
         dColGpa: 'GPA',
         sessionCredits: '本学期学分合计：{n}',
@@ -3723,6 +3740,18 @@ export default {
       fieldLecturers: '任课教师',
       fieldCredits: '学分',
       fieldAddTotalCredits: '加课总学分',
+      fieldDropRefundNeed: '是否需要退费',
+      dropRefundNeedNo: '否',
+      /** 增量 dr：实习与加退互斥 */
+      internshipBlocksAdd:
+        '本学期已有实习课，不可再加课「{course}」。如需修读，请先开通白名单「实习期间可修其他课程」并纳入允许清单。',
+      internshipBlocksRetake:
+        '本学期已有实习课，不可再重修「{course}」。如需修读，请先开通白名单「实习期间可修其他课程」并纳入允许清单。',
+      internshipMustDropOthersFirst:
+        '加课/重修实习前，须先退掉本学期其他课程（{courses}）。',
+      /** 增量 ds：先修豁免同修 */
+      prereqWaiverConcurrentRequired:
+        '白名单为同修约束：本学期须同时选择未通过的先修课和进阶课。加「{course}」时尚缺先修（{prereqs}），请同单加课或保留在读先修。',
       fieldDropTotalCredits: '退课总学分',
       fieldDropMandatoryCredits: '退课必修课（分）',
       fieldDropMeCredits: '退课专业选修（分）',
@@ -3986,6 +4015,9 @@ export default {
       // 增量 bz：申请弹窗左右分栏拖拽
       splitPaneDragLabel: '调整左右分栏宽度',
       splitPaneDragHint: '拖动调整左右宽度；双击恢复默认',
+      /** 增量 dp：左栏课表信息收起/展开 */
+      splitPaneCollapse: '收起左侧课表信息',
+      splitPaneExpand: '展开左侧课表信息',
 
       /** 拟退移除被加课/重修依赖时 tooltip */
       dropRemoveBlockedTip: '请先移除{courses}，再移除该课程的退课',
@@ -3999,9 +4031,15 @@ export default {
       /** 增量 ag：申请课程预览抽屉底栏左侧免责提示 */
       applicationSchedulePreviewFooterHint:
         '课程预览仅为此次申请操作的预期结果，真实课程安排以审批结果为准',
-      scheduleLegendAppAdd: '加课申请（黄虚线）',
+      /** @deprecated 增量 dq：待定改为仅黄底；保留键避免旧引用 */
+      scheduleLegendAppAdd: '待定申请（黄底）',
       scheduleLegendAppDrop: '退课申请（虚线）',
-      scheduleLegendAppRetake: '重修申请（红虚线）',
+      /** @deprecated 增量 dp/dq：重修不再单独红虚图例 */
+      scheduleLegendAppRetake: '待定申请（黄底）',
+      /** 增量 dq：待定申请（加课/重修统一仅黄底） */
+      scheduleLegendAppPending: '待定申请（黄底）',
+      /** 增量 dp：费用课程（红虚线） */
+      scheduleLegendFeeCourse: '费用课程（红虚线）',
       /** @deprecated 增量 aw：加退课「我的课表」抽屉已不再展示；保留空串避免旧引用冒出长文案 */
       schedulePreviewAddDropHint: '',
       schedulePreviewPreselectHint: '选课前/第一轮：必修 + 本轮选择（虚线）；已确认选修自第二轮起展示。',

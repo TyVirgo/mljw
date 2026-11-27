@@ -412,3 +412,34 @@
 - [x] 78.1 更新 proposal/design/spec
 - [x] 78.2 ensureHist01 四门同一 dueStr；打开账单取队列最新对象
 - [x] 78.3 去掉行间错开；避免回落旧种子已超时
+
+## 79. 审批退课「是否需要退费」列（增量 dl）
+
+- [x] 79.1 更新 proposal/design/spec
+- [x] 79.2 审批右表同步退费列（Drop 金额/否；其它 —）
+
+## 80. 退费列渲染防卡死（增量 dm）
+
+- [x] 80.1 更新 proposal/design/spec（与 student 同源）
+- [x] 80.2 共用只读 Map 缓存（无额外审批侧灌种）
+
+## 81. 退费列可见性（增量 dn）
+
+- [x] 81.1 更新 proposal/design/spec
+- [x] 81.2 审批右表 `.lines-table--full`：预留 `.col-refund-need` 宽度并略收 time/lecturer
+
+## 82. 详情退费与操作列不重叠（增量 do）
+
+- [x] 82.1 更新 proposal/design/spec
+- [x] 82.2 确认详情走 DetailBody do；审批右表退费/操作分隔（必要时略调宽）
+
+## 83. 左栏收放 + 课表黄虚/红虚（增量 dp）
+
+- [x] 83.1 更新 proposal/design/spec
+- [x] 83.2 审批弹框左栏收起/展开半圆页签
+- [x] 83.3 确认课表预览走 WeekScheduleGrid dp 同源样式
+
+## 84. 待定仅黄底 + 收放不遮挡（增量 dq）
+
+- [x] 84.1 更新 proposal/design/spec
+- [x] 84.2 审批：页签挂分缝，收起留窄轨不挡右表

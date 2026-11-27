@@ -30,6 +30,7 @@ import ApplicationDetailDrawer from '../common/ApplicationDetailDrawer.vue'
 import AttachmentPreviewTrigger from '../common/AttachmentPreviewTrigger.vue'
 import ConfirmDialog from '../common/ConfirmDialog.vue'
 import StudentSchedulePreviewPanel from './StudentSchedulePreviewPanel.vue'
+import { resolveDropRefundNeedText } from '../../data/courseRegistration/addDropPaidRetakeRefund.js'
 
 /** 整单附件上限（与申请表同源） */
 const MAX_DROP_ATTACHMENTS = 5
@@ -186,6 +187,22 @@ function itemTimeVenueCompact(item) {
 
 function itemLecturer(item) {
   return item?.lecturers || item?.lecturer || '—'
+}
+
+/**
+ * 重提表「是否需要退费」：退课行金额/否，其它 —
+ * @param {object} item 申请行
+ */
+function itemDropRefundNeedLabel(item) {
+  if (normalizeAddDropLineAction(item?.action) !== 'Drop') return '—'
+  return resolveDropRefundNeedText(
+    {
+      studentId: props.application?.studentId,
+      courseCode: item?.courseCode,
+      academicSession: props.application?.academicSession || '',
+    },
+    t,
+  )
 }
 
 function lineDecisionLabel(item) {
@@ -531,6 +548,8 @@ function confirmSubmitResubmit() {
                   <th class="col-week">{{ t('courseRegistration.student.fieldWeekRange') }}</th>
                   <th class="col-time">{{ t('courseRegistration.student.fieldClassTimeVenue') }}</th>
                   <th class="col-lecturer">{{ t('courseRegistration.student.fieldLecturers') }}</th>
+                  <!-- 增量 dl：是否需要退费 -->
+                  <th class="col-refund-need">{{ t('courseRegistration.student.fieldDropRefundNeed') }}</th>
                   <th class="col-decision">{{ t('courseRegistration.approval.lineDecision') }}</th>
                   <th class="col-line-comment">{{ t('courseRegistration.approval.lineCommentColumn') }}</th>
                   <th class="col-op">{{ t('common.actions') }}</th>
@@ -559,6 +578,9 @@ function confirmSubmitResubmit() {
                     <span class="cr-time-venue-compact">{{ itemTimeVenueCompact(item).text }}</span>
                   </td>
                   <td class="col-lecturer" :title="itemLecturer(item)">{{ itemLecturer(item) }}</td>
+                  <td class="col-refund-need">
+                    {{ itemDropRefundNeedLabel(item) }}
+                  </td>
                   <td class="col-decision">
                     <span
                       v-if="lineDecisionCapsuleClass(item)"
@@ -1038,20 +1060,36 @@ function confirmSubmitResubmit() {
   white-space: nowrap;
 }
 
+/* 增量 dn：略收时间/教师，给退费列腾位 */
 .col-time {
-  width: 18%;
+  width: 15%;
 }
 
 .col-lecturer {
-  width: 8em;
+  width: 6.5em;
   white-space: nowrap;
 }
 
-.col-decision {
-  width: 7em;
-  min-width: 6em;
+/**
+ * 是否需要退费（增量 dn / do）
+ * dn：固定宽防裁切；do：禁外溢叠「操作」，min-width 够六字表头
+ */
+.col-refund-need {
+  width: 8.5em;
+  min-width: 8.5em;
   white-space: nowrap;
-  padding-right: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.col-decision {
+  width: 7.5em;
+  min-width: 7em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  padding-right: 10px;
 }
 
 .col-line-comment {

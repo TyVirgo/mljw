@@ -63,6 +63,9 @@ import {
   isCoreOtherSectionReaddBlocked,
   mergeCoreLockOriginLines,
 } from '../../data/courseRegistration/addDropFormSections.js'
+import { buildPaidRetakeRefundAmountMap } from '../../data/courseRegistration/addDropPaidRetakeRefund.js'
+import { getStudentProfileFields } from '../../data/courseRegistration/studentRegistrationStore.js'
+import { formatAmountRmb } from '../../data/courseRegistration/addDropFeeRates.js'
 import {
   getSelectionGroupDisplayLines,
   selectionGroupToneIndex,
@@ -539,8 +542,30 @@ const tableColspan = computed(() => {
   if (showOriginalSessionColumn.value) n += 1
   if (showOfferingSessionColumn.value) n += 1
   if (showSelectionGroupColumn.value) n += 1
+  // 增量 dl：退课末列「是否需要退费」
+  if (isDrop.value) n += 1
   return n
 })
+
+/**
+ * 增量 dm：退课弹框一次建「课号→退费额」Map，行渲染 O(1)
+ */
+const dropRefundAmountByCode = computed(() => {
+  if (!isDrop.value) return new Map()
+  const profile = getStudentProfileFields()
+  return buildPaidRetakeRefundAmountMap(profile.studentId, props.academicSession || '')
+})
+
+/**
+ * 退课行「是否需要退费」文案（已缴本学期重修→金额，否则否）
+ * @param {object} row 选课器行
+ */
+function dropRefundNeedLabel(row) {
+  const code = String(row?.code || row?.courseCode || '').trim()
+  const amount = code ? dropRefundAmountByCode.value.get(code) || 0 : 0
+  if (amount > 0) return formatAmountRmb(amount)
+  return t('courseRegistration.student.dropRefundNeedNo')
+}
 
 /** 加退选课器：必修演示名额约 5（不改课库源数据） */
 function isCoreLikeCourse(course) {
@@ -2239,6 +2264,10 @@ function handleClose() {
                   <th class="col-lecturer">{{ t('courseRegistration.courses.lecturer') }}</th>
                   <th class="col-week">{{ t('courseRegistration.courses.weekRange') }}</th>
                   <th class="col-time">{{ t('courseRegistration.courses.classTimeVenue') }}</th>
+                  <!-- 增量 dl：退课弹框末列是否需要退费 -->
+                  <th v-if="isDrop" class="col-refund-need">
+                    {{ t('courseRegistration.student.fieldDropRefundNeed') }}
+                  </th>
                   <th
                     v-if="showOfferingSessionColumn"
                     class="col-offering-session"
@@ -2393,6 +2422,10 @@ function handleClose() {
                       </div>
                     </template>
                     <template v-else>—</template>
+                  </td>
+                  <!-- 增量 dl/dm：退课是否需要退费（Map 缓存，避免双次重算写回） -->
+                  <td v-if="isDrop" class="col-refund-need">
+                    {{ dropRefundNeedLabel(row) }}
                   </td>
                   <td
                     v-if="showOfferingSessionColumn"
@@ -3019,7 +3052,7 @@ function handleClose() {
 }
 
 .data-table--drop .col-lecturer {
-  width: 9%;
+  width: 8%;
 }
 
 .data-table--drop .col-week {
@@ -3029,6 +3062,17 @@ function handleClose() {
 .data-table--drop .col-time {
   width: auto;
   min-width: 0;
+}
+
+/**
+ * 是否需要退费（增量 dn）
+ * 退课选课弹框末列：固定最小宽，保证表头/单元格可读
+ */
+.data-table--drop .col-refund-need {
+  width: 8%;
+  min-width: 7em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .nowrap {

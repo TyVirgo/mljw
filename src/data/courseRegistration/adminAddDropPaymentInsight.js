@@ -23,6 +23,7 @@ import {
   formatLocalDateTimeWithSeconds,
   addDaysToDateTime,
 } from './registrationBatchFormUtils.js'
+import { isPaidCurrentTermRetakeCourse as isPaidCurrentTermRetakeCourseShared } from './addDropPaidRetakeRefund.js'
 
 export const PAYMENT_REMIND_WITHIN_MS = 24 * 60 * 60 * 1000
 export const PAYMENT_URGENT_WITHIN_MS = 12 * 60 * 60 * 1000
@@ -523,29 +524,18 @@ function synthesizeLinesFromFeeEstimate(app, estimate = null) {
 }
 
 /**
- * 是否「当前学期已缴费的重修」课（增量 dd：仅此类退课才退费）
- * @param {object} app
- * @param {string} courseCode
+ * 是否「当前学期已缴费的重修」课（增量 dd/dl：仅此类退课才退费）
+ * @param {object} app 申请
+ * @param {string} courseCode 课程代码
  * @returns {boolean}
  */
 function isPaidCurrentTermRetakeCourse(app, courseCode) {
-  const code = String(courseCode || '').trim()
-  if (!app || !code) return false
-  const session = String(app.academicSession || '').trim()
-  return paymentLines.value.some((line) => {
-    if (String(line.studentId || '') !== String(app.studentId || '')) return false
-    if (String(line.courseCode || '').trim() !== code) return false
-    if (line.status !== 'paid') return false
-    const lineSession = String(line.academicSession || '').trim()
-    if (session && lineSession && lineSession !== session) return false
-    const action = String(line.action || line.priorAction || '').trim()
-    // demo / 正式：重修缴费行
-    if (action === 'Retake') return true
-    if (line.isRetake === true) return true
-    // 显式标记本学期已缴重修（demo 种子）
-    if (line.paidRetakeCurrentTerm === true) return true
-    return false
-  })
+  // 增量 dl：走共用判定，与申请侧「是否需要退费」列同源
+  return isPaidCurrentTermRetakeCourseShared(
+    app?.studentId,
+    courseCode,
+    app?.academicSession,
+  )
 }
 
 /**

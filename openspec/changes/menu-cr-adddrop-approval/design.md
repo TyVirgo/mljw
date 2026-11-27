@@ -104,4 +104,10 @@
 87. **退费行口径与底栏（增量 di）：** `resolveBillFeeEstimate` 对 `adr-hist-01` 直接用种子 `feeEstimate`（避免重建把加课算成 0）。退费行：`dueAt` 空；减免/抵扣/应付/已支付/待支付皆 0；UI 到期日与剩余时间为 —；`.refund-tag` nowrap。底栏文案含退费合计；`courseFeeCharge`/`courseFeeRefund` 回传；应付=净值课程+SST。
 88. **hist-01 加课可见 + 3 天倒计时 + 退费无操作（增量 dj）：** 审结 enrich 与排课 `rebuildDemoFeeEstimate` 均跳过 `adr-hist-01` 的计划重算（否则加课 GE=0）。`ensureHist01ChargeDueDemo`：收费课（加课/重修）行级截止固定 now+3d（可微错开）。退费行操作列不渲染按钮，显示 —。
 89. **hist-01 初始到期日统一（增量 dk）：** 修订 dj 错开：`ensureHist01ChargeDueDemo` 四门收费课写入**同一** `dueStr`（now+3d），整单 `paymentDueAt` 与之相同；打开账单前刷新队列最新对象。仅「立即关闭/缴费延期」后允许单行不同。
-90. **未确认统一黄底（增量 de）：** 对齐 register/student：共用 `WeekScheduleGrid` 未确认黄底；有费用仅红虚线边框（勿浅红底）。
+90. **审批退课「是否需要退费」列（增量 dl）：** 审批右表任课教师后、操作前增列；Drop 行用 `resolveDropRefundNeedText`（与 student 同源）；Add/Retake 行「—」。详情退课表见 student dl（共用 `AddDropApplicationDetailBody`）。
+91. **退费列渲染性能（增量 dm）：** 与 student dm 共用只读 Map 缓存，禁止渲染路径灌种写回。
+92. **退费列可见性（增量 dn）：** 审批右表 `.lines-table--full` 为 `.col-refund-need` 预留约 7% 宽，略收 time/lecturer；右表 wrap 仍可 `overflow-x:hidden` 但列宽合计须让退费列可读。详情见 student dn。左栏课程信息短表不加该列（非完整退课详情）。
+93. **详情退费/操作不重叠（增量 do）：** 老师打开申请详情与 student do 共用 DetailBody；审批右表退费列与操作列之间 MUST 分隔清晰、禁止内容外溢互压。
+94. **左栏收放 + 课表黄虚/红虚（增量 dp）：** 审批分栏左栏（课程信息+课表）可收起/展开，页签样式与 student 申请同源。课表格子/图例与 student dp 共用 `WeekScheduleGrid` addDropPreview。
+95. **待定仅黄底 + 收放不遮挡（增量 dq）：** 与 student dq 同源修订。
+92. **未确认统一黄底（增量 de）：** 对齐 register/student：共用 `WeekScheduleGrid` 未确认黄底；有费用仅红虚线边框（勿浅红底）。

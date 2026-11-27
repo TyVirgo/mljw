@@ -43,6 +43,8 @@ export const WHITELIST_PERMISSION_KEYS = [
   'allowDropBelowCreditMin',
   'allowCoreSectionSwitchAdd',
   'allowCoreSectionSwitchRetake',
+  /** 增量 bp：实习期间可修其他课（课号+分组清单） */
+  'allowInternshipConcurrentCourses',
 ]
 
 /** ME 课程组类别（与学期进度文案键一致） */
@@ -87,6 +89,22 @@ function parseInviteStamp(value) {
   }
   const t = Date.parse(raw)
   return Number.isNaN(t) ? null : new Date(t)
+}
+
+/** 先修豁免模式：同修约束（增量 br） */
+export const PREREQ_WAIVER_MODE_CONCURRENT = 'concurrent'
+/** 先修豁免模式：延后补修（增量 br；旧数据缺省） */
+export const PREREQ_WAIVER_MODE_DEFERRED = 'deferred'
+
+/**
+ * 规范化先修豁免模式；未知/空 → 延后（兼容旧数据）
+ * @param {string|null|undefined} raw
+ * @returns {'concurrent'|'deferred'}
+ */
+export function normalizePrereqWaiverMode(raw) {
+  return raw === PREREQ_WAIVER_MODE_CONCURRENT
+    ? PREREQ_WAIVER_MODE_CONCURRENT
+    : PREREQ_WAIVER_MODE_DEFERRED
 }
 
 export function createPermission(key, overrides = {}) {
@@ -150,6 +168,8 @@ function buildPermissionsFromLegacyFlags(item) {
         validHours: null,
         validUntil: item.prereqValidUntil || null,
         courseCodes: item.prereqCourseCodes || [],
+        // 增量 br：旧标志无模式时按延后
+        prereqWaiverMode: normalizePrereqWaiverMode(item.prereqWaiverMode),
       }),
     )
   }
@@ -226,6 +246,17 @@ function buildPermissionsFromLegacyFlags(item) {
       }),
     )
   }
+  if (item.allowInternshipConcurrentCourses) {
+    perms.push(
+      createPermission('allowInternshipConcurrentCourses', {
+        validHours: null,
+        validUntil: null,
+        sections: normalizeWhitelistSectionRefs(
+          item.internshipConcurrentSections || item.sections || [],
+        ),
+      }),
+    )
+  }
   return perms
 }
 
@@ -274,6 +305,12 @@ function syncLegacyFlags(entry) {
     canDrop: has('canDrop'),
     canRetake: has('canRetake'),
     bypassPrerequisite: has('bypassPrerequisite'),
+    /** 增量 br：先修豁免同修/延后；无权限时为空串 */
+    prereqWaiverMode: has('bypassPrerequisite')
+      ? normalizePrereqWaiverMode(
+          perms.find((p) => p.key === 'bypassPrerequisite')?.prereqWaiverMode,
+        )
+      : '',
     bypassCreditMax: has('bypassCreditMax'),
     bypassCreditMin: has('bypassCreditMin'),
     creditBypassExtra,
@@ -295,6 +332,10 @@ function syncLegacyFlags(entry) {
     dropBelowCreditMinFloor: normalizeDropBelowMinCredits(
       perms.find((p) => p.key === 'allowDropBelowCreditMin')?.minCredits,
       has('allowDropBelowCreditMin') ? 0 : 0,
+    ),
+    allowInternshipConcurrentCourses: has('allowInternshipConcurrentCourses'),
+    internshipConcurrentSections: normalizeWhitelistSectionRefs(
+      perms.find((p) => p.key === 'allowInternshipConcurrentCourses')?.sections,
     ),
     futureElectiveGeCredits: Number(
       perms.find((p) => p.key === 'allowFutureElective')?.geCredits,
@@ -394,6 +435,20 @@ export function hasWhitelistPrerequisiteBypass(studentId, courseCode = '', now =
   return codes.map((c) => String(c).toUpperCase()).includes(String(courseCode).toUpperCase())
 }
 
+/**
+ * 先修豁免模式（增量 br）；无权限或旧数据 → 延后
+ * @param {string} studentId
+ * @param {Date} [now]
+ * @returns {'concurrent'|'deferred'}
+ */
+export function getWhitelistPrereqWaiverMode(studentId, now = new Date()) {
+  const entry = getSupplementEntry(studentId)
+  if (!entry) return PREREQ_WAIVER_MODE_DEFERRED
+  const perm = getPermission(entry, 'bypassPrerequisite')
+  if (!isPermissionActive(perm, now)) return PREREQ_WAIVER_MODE_DEFERRED
+  return normalizePrereqWaiverMode(perm.prereqWaiverMode)
+}
+
 /** 允许添加未来学期必修课申请：仅加课申请选课池 */
 export function hasWhitelistAllowFutureMandatory(studentId, now = new Date()) {
   const entry = getSupplementEntry(studentId)
@@ -456,6 +511,31 @@ export function hasWhitelistAllowFutureElective(studentId, now = new Date()) {
   const entry = getSupplementEntry(studentId)
   if (!entry) return false
   return entryHasActivePermission(entry, 'allowFutureElective', now)
+}
+
+/**
+ * 是否开通「实习期间可修其他课」（增量 bp）
+ * @param {string} studentId
+ * @param {Date} [now]
+ */
+export function hasWhitelistAllowInternshipConcurrent(studentId, now = new Date()) {
+  const entry = getSupplementEntry(studentId)
+  if (!entry) return false
+  return entryHasActivePermission(entry, 'allowInternshipConcurrentCourses', now)
+}
+
+/**
+ * 实习期间允许并行修读的课号+分组清单
+ * @param {string} studentId
+ * @param {Date} [now]
+ * @returns {import('./whitelistSectionRefs.js').WhitelistSectionRef[]}
+ */
+export function getWhitelistInternshipConcurrentSections(studentId, now = new Date()) {
+  const entry = getSupplementEntry(studentId)
+  if (!entry) return []
+  const perm = getPermission(entry, 'allowInternshipConcurrentCourses')
+  if (!isPermissionActive(perm, now)) return []
+  return normalizeWhitelistSectionRefs(perm.sections)
 }
 
 /** 仅退课：允许退课后学期学分低于学期最低 */
@@ -926,7 +1006,18 @@ export function addStudentToSupplementList(student, options = {}) {
       ...(parentOn && options.canAdd !== false ? [createPermission('canAdd')] : []),
       ...(parentOn && options.canDrop ? [createPermission('canDrop')] : []),
       ...(parentOn && options.canRetake ? [createPermission('canRetake')] : []),
-      ...(options.bypassPrerequisite ? [createPermission('bypassPrerequisite')] : []),
+      ...(options.bypassPrerequisite
+        ? [
+            createPermission('bypassPrerequisite', {
+              validHours: null,
+              validUntil: options.prereqValidUntil || options.permissionUntil?.bypassPrerequisite || null,
+              courseCodes: options.prereqCourseCodes || [],
+              prereqWaiverMode: normalizePrereqWaiverMode(
+                options.prereqWaiverMode ?? PREREQ_WAIVER_MODE_CONCURRENT,
+              ),
+            }),
+          ]
+        : []),
       ...(options.bypassCreditMax
         ? [
             createPermission('bypassCreditMax', {
@@ -1000,6 +1091,17 @@ export function addStudentToSupplementList(student, options = {}) {
               validUntil: null,
               minCredits: normalizeDropBelowMinCredits(
                 options.dropBelowCreditMinFloor ?? options.minCredits,
+              ),
+            }),
+          ]
+        : []),
+      ...(options.allowInternshipConcurrentCourses
+        ? [
+            createPermission('allowInternshipConcurrentCourses', {
+              validHours: null,
+              validUntil: null,
+              sections: normalizeWhitelistSectionRefs(
+                options.internshipConcurrentSections || [],
               ),
             }),
           ]
@@ -1114,6 +1216,8 @@ export function updateSupplementEntry(id, patch) {
     patch.allowGradExcessPaidElective !== undefined ||
     patch.allowDropBelowCreditMin !== undefined ||
     patch.dropBelowCreditMinFloor !== undefined ||
+    patch.allowInternshipConcurrentCourses !== undefined ||
+    patch.internshipConcurrentSections !== undefined ||
     patch.futureElectiveGeCredits !== undefined ||
     patch.futureElectiveMeCredits !== undefined ||
     patch.futureElectiveMeCategoryKeys !== undefined ||
@@ -1122,6 +1226,7 @@ export function updateSupplementEntry(id, patch) {
     patch.gradExcessPaidMeCategoryKeys !== undefined ||
     patch.prereqValidUntil !== undefined ||
     patch.prereqCourseCodes !== undefined ||
+    patch.prereqWaiverMode !== undefined ||
     patch.permissionHours !== undefined ||
     patch.permissionUntil !== undefined ||
     patch.creditBypassExtra !== undefined
@@ -1159,6 +1264,8 @@ function rebuildPermissionsFromForm(current, patch) {
       patch.allowGradExcessPaidElective ?? current.allowGradExcessPaidElective,
     allowDropBelowCreditMin:
       patch.allowDropBelowCreditMin ?? current.allowDropBelowCreditMin,
+    allowInternshipConcurrentCourses:
+      patch.allowInternshipConcurrentCourses ?? current.allowInternshipConcurrentCourses,
   }
   const extraRaw = Number(patch.creditBypassExtra ?? current.creditBypassExtra)
   const creditBypassExtra =
@@ -1190,6 +1297,9 @@ function rebuildPermissionsFromForm(current, patch) {
   const coreSectionSwitchAddSections = normalizeWhitelistSectionRefs(
     patch.coreSectionSwitchAddSections ?? current.coreSectionSwitchAddSections,
   )
+  const internshipConcurrentSections = normalizeWhitelistSectionRefs(
+    patch.internshipConcurrentSections ?? current.internshipConcurrentSections,
+  )
   const prevByKey = Object.fromEntries((current.permissions || []).map((p) => [p.key, p]))
   const list = []
   for (const key of WHITELIST_PERMISSION_KEYS) {
@@ -1208,12 +1318,22 @@ function rebuildPermissionsFromForm(current, patch) {
           key === 'bypassPrerequisite'
             ? patch.prereqCourseCodes ?? prev.courseCodes ?? []
             : prev.courseCodes || [],
+        ...(key === 'bypassPrerequisite'
+          ? {
+              prereqWaiverMode: normalizePrereqWaiverMode(
+                patch.prereqWaiverMode ?? prev.prereqWaiverMode,
+              ),
+            }
+          : {}),
         ...(key === 'bypassCreditMax' ? { extraCredits: creditBypassExtra, validHours: null } : {}),
         ...(key === 'allowFutureMandatory'
           ? { sections: futureMandatorySections, validHours: null }
           : {}),
         ...(key === 'allowCoreSectionSwitchAdd'
           ? { sections: coreSectionSwitchAddSections, validHours: null }
+          : {}),
+        ...(key === 'allowInternshipConcurrentCourses'
+          ? { sections: internshipConcurrentSections, validHours: null }
           : {}),
         ...(key === 'allowDropBelowCreditMin'
           ? { minCredits: dropBelowFloor, validHours: null }
@@ -1412,6 +1532,19 @@ export function formatPermissionSummary(entry, t) {
   const labels = []
   for (const perm of normalized.permissions || []) {
     if (perm.enabled === false) continue
+    // 增量 br：先修豁免摘要附带同修/延后
+    if (perm.key === 'bypassPrerequisite') {
+      const baseKey = 'courseRegistration.whitelist.perm.bypassPrerequisite'
+      const base = t ? t(baseKey) : baseKey
+      const mode = normalizePrereqWaiverMode(perm.prereqWaiverMode)
+      const modeKey =
+        mode === PREREQ_WAIVER_MODE_CONCURRENT
+          ? 'courseRegistration.whitelist.prereqWaiverModeConcurrentShort'
+          : 'courseRegistration.whitelist.prereqWaiverModeDeferredShort'
+      const modeLabel = t ? t(modeKey) : mode
+      labels.push(`${base}(${modeLabel})`)
+      continue
+    }
     if (perm.key === 'bypassCreditMax') {
       const extra =
         Number(perm.extraCredits) > 0

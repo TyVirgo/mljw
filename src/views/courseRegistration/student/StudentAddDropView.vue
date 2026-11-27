@@ -53,6 +53,8 @@ import {
   hasWhitelistAllowDropBelowCreditMin,
   getWhitelistDropBelowCreditMinFloor,
 } from '../../../data/courseRegistration/supplementListQueue.js'
+import { validateInternshipRulesForAddOrRetake } from '../../../data/courseRegistration/internshipCourseRules.js'
+import { validatePrereqWaiverRulesForAddDrop } from '../../../data/courseRegistration/prereqWaiverRules.js'
 import { isWithinAddDropApplicationWindow } from '../../../data/courseRegistration/addDropApplicationWindow.js'
 import {
   createEmptyAddDropSectionForm,
@@ -2054,6 +2056,18 @@ function validateResubmitReplacementLine(line, action) {
   if (conflict.conflict) {
     return { ok: false, errorKey: 'courseRegistration.student.resubmitModifyFailed' }
   }
+
+  // 增量 dr：重提换课也走实习互斥（相对整单有效退课）
+  if (action === 'Add' || action === 'Retake') {
+    const internshipCheck = validateInternshipRulesForAddOrRetake({
+      studentId: studentFields.value.studentId,
+      action,
+      lines: [line],
+      dropLines,
+    })
+    if (!internshipCheck.ok) return internshipCheck
+  }
+
   return { ok: true }
 }
 
@@ -2115,6 +2129,29 @@ function onResubmitSubmit(payload) {
       scheduleCheck.errorKey || 'courseRegistration.student.resubmitModifyFailed',
     )
     return
+  }
+  // 增量 dr：重提提交再拦实习互斥
+  const effectiveItems = items.filter((item) => countsTowardResubmitScheduleEffect(item))
+  const resubmitDropLines = effectiveItems
+    .filter((item) => normalizeAddDropLineAction(item?.action) === 'Drop')
+    .map((item) => lineFromApplicationItem(item))
+    .filter(Boolean)
+  for (const action of ['Add', 'Retake']) {
+    const lines = effectiveItems
+      .filter((item) => normalizeAddDropLineAction(item?.action) === action)
+      .map((item) => lineFromApplicationItem(item))
+      .filter(Boolean)
+    if (!lines.length) continue
+    const internshipCheck = validateInternshipRulesForAddOrRetake({
+      studentId: studentFields.value.studentId,
+      action,
+      lines,
+      dropLines: resubmitDropLines,
+    })
+    if (!internshipCheck.ok) {
+      message.value = t(internshipCheck.errorKey, internshipCheck.errorParams || {})
+      return
+    }
   }
   const attachments = Array.isArray(payload?.attachments)
     ? payload.attachments.map((f) => ({
@@ -2814,6 +2851,37 @@ function handleCoursePicked(payload) {
     next = syncLegacyFieldsFromLines(next, listKey)
   }
 
+  // 增量 dr：实习课与加/重修互斥（选课确认时拦截）
+  if (!isDropPick) {
+    const internshipCheck = validateInternshipRulesForAddOrRetake({
+      studentId: studentFields.value.studentId,
+      action: isRetakePick ? 'Retake' : 'Add',
+      lines: next[listKey] || [],
+      dropLines: next.dropLines || form.value.dropLines || [],
+    })
+    if (!internshipCheck.ok) {
+      formError.value = t(internshipCheck.errorKey, internshipCheck.errorParams || {})
+      return
+    }
+  }
+
+  // 增量 ds：先修豁免同修（加/退投影后检查）
+  if (!isRetakePick) {
+    const prereqWaiverCheck = validatePrereqWaiverRulesForAddDrop({
+      studentId: studentFields.value.studentId,
+      addLines: isDropPick
+        ? form.value.addLines || []
+        : next.addLines || form.value.addLines || [],
+      dropLines: isDropPick
+        ? next.dropLines || []
+        : next.dropLines || form.value.dropLines || [],
+    })
+    if (!prereqWaiverCheck.ok) {
+      formError.value = t(prereqWaiverCheck.errorKey, prereqWaiverCheck.errorParams || {})
+      return
+    }
+  }
+
   form.value = next
   coursePickerVisible.value = false
   retakeFocusOriginal.value = null
@@ -2973,6 +3041,46 @@ function handleSubmit() {
   const addLines = form.value.addLines || []
   const dropLines = form.value.dropLines || []
   const retakeLines = form.value.retakeLines || []
+
+  // 增量 dr：提交前再校验实习互斥（含同单退课已清场的情况）
+  if (form.value.needAdd === 'yes' && addLines.length) {
+    const internshipAddCheck = validateInternshipRulesForAddOrRetake({
+      studentId: studentFields.value.studentId,
+      action: 'Add',
+      lines: addLines,
+      dropLines: form.value.needDrop === 'yes' ? dropLines : [],
+    })
+    if (!internshipAddCheck.ok) {
+      formError.value = t(internshipAddCheck.errorKey, internshipAddCheck.errorParams || {})
+      return
+    }
+  }
+  if (form.value.needRetake === 'yes' && retakeLines.length) {
+    const internshipRetakeCheck = validateInternshipRulesForAddOrRetake({
+      studentId: studentFields.value.studentId,
+      action: 'Retake',
+      lines: retakeLines,
+      dropLines: form.value.needDrop === 'yes' ? dropLines : [],
+    })
+    if (!internshipRetakeCheck.ok) {
+      formError.value = t(internshipRetakeCheck.errorKey, internshipRetakeCheck.errorParams || {})
+      return
+    }
+  }
+
+  // 增量 ds：提交前先修豁免同修
+  {
+    const prereqWaiverCheck = validatePrereqWaiverRulesForAddDrop({
+      studentId: studentFields.value.studentId,
+      addLines: form.value.needAdd === 'yes' ? addLines : [],
+      dropLines: form.value.needDrop === 'yes' ? dropLines : [],
+    })
+    if (!prereqWaiverCheck.ok) {
+      formError.value = t(prereqWaiverCheck.errorKey, prereqWaiverCheck.errorParams || {})
+      return
+    }
+  }
+
   const creditAddLines = [...addLines, ...retakeLines]
   const action = form.value.action
   let items = []

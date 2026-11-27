@@ -1,6 +1,11 @@
 /**
- * 白名单课+教学班引用（未来必修 / 换组清单）
+ * 白名单课+教学班引用（未来必修 / 换组清单 / 实习并发清单）
  */
+import { formatCourseSectionName } from '../../utils/courseSectionDisplay.js'
+import {
+  getCourseByCode,
+  resolveCourseDisplayName,
+} from './selectableCourses.js'
 
 /** @typedef {{ courseCode: string, sectionCode: string }} WhitelistSectionRef */
 
@@ -62,13 +67,44 @@ export function whitelistSectionListIncludes(list, courseCode, sectionCode) {
 }
 
 /**
- * @param {WhitelistSectionRef} ref
+ * 标签悬停：课号 · 分组号（增量 bq 保留机器可读）
+ * @param {WhitelistSectionRef|object|null|undefined} ref
  * @returns {string}
  */
-export function formatWhitelistSectionTag(ref) {
+export function formatWhitelistSectionTagTitle(ref) {
   const code = String(ref?.courseCode || '').trim()
   const sec = String(ref?.sectionCode || '').trim()
   if (!code) return ''
   if (!sec) return code
   return `${code} · ${sec}`
+}
+
+/**
+ * 已选分组标签正文（增量 bq）：课程名称 + 空格 + 分组全程
+ * 例：General Chemistry 分组名称01
+ * @param {WhitelistSectionRef|object|null|undefined} ref
+ * @param {(key: string, params?: object) => string} [t] i18n
+ * @param {{ isZh?: boolean }} [options]
+ * @returns {string}
+ */
+export function formatWhitelistSectionTag(ref, t, options = {}) {
+  const code = String(ref?.courseCode || '').trim()
+  const sec = String(ref?.sectionCode || '').trim()
+  if (!code) return ''
+
+  const catalog = getCourseByCode(code)
+  const isZh = options.isZh === true
+  // 用户示例用课库英文名；中文界面用 nameZh
+  const courseName =
+    resolveCourseDisplayName(catalog || { courseCode: code }, isZh) || code
+
+  if (!sec) return courseName
+
+  const sectionObj =
+    (catalog?.sections || []).find(
+      (s) => String(s.code || '').trim() === sec,
+    ) || { code: sec, sectionCode: sec }
+  const sectionName = formatCourseSectionName(sectionObj, t)
+
+  return `${courseName} ${sectionName}`
 }

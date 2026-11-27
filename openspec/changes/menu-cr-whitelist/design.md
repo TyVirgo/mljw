@@ -32,6 +32,19 @@
    - 新权限键 `allowGradExcessPaidElective`：`geCredits` / `meCredits` / `meCategoryKeys`（类别复用未来学期 ME 四类）
    - 表单替换原学期超分勾选项位；`bypassCreditMax` 标弃用（旧行仍可读，新 UI 不写）
    - 加课计费：`billable = min(白名单剩余付费额度, max(0, 课学分 - 毕业剩余))`；ME 须命中已选课程组类别
+9. **增量 bp — 实习期间可修其他课：**
+   - 权限键 `allowInternshipConcurrentCourses`，`sections` 为允许课号+分组（与未来学期必修选组同模式）
+   - 勾选=开通例外清单；未勾选则加退侧对「持有实习」学生禁加/重修非实习课（规则在 student）
+   - 表单左列新增勾选+选课；保存须至少一门分组
+10. **增量 bq — 选课标签展示名：**
+    - `formatWhitelistSectionTag(ref, t)`：课库反查课程名 + `formatCourseSectionName` 分组全程，空格拼接
+    - 存盘仍 `normalizeWhitelistSectionRefs` → `{ courseCode, sectionCode }`
+    - chip `title` 保留 `课号 · 分组号`；查不到课名时回退课号
+11. **增量 br / bu — 先修豁免同修/延后：**
+    - 权限 `bypassPrerequisite` 增字段 `prereqWaiverMode`：`concurrent` | `deferred`
+    - 表单：勾选后单选「同修约束 / 延后补修」；新增默认 `concurrent`；读旧行缺省 `deferred`
+    - 文案（bu）：同修=「本学期同时选择未通过的先修课和进阶课」；延后=「本学期先选进阶课，后续再选未通过的先修课」
+    - 目标课仍为 `courseCodes`（豁免先修的进阶课）；同修所需先修不另配置，加退侧按课库推导
 
 ## 风险
 

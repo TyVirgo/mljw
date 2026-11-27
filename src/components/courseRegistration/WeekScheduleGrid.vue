@@ -14,7 +14,7 @@ const props = defineProps({
   /**
    * register：必修 / 已确认选修 / 本轮选择（浅黄+黄虚线，增量 cz）
    * myResult：必修课 / 选修课
-   * addDropPreview：必修/选修 + 加课黄虚线 / 重修红虚线（浅黄底，增量 cz）
+   * addDropPreview：必修/选修 + 待定申请仅黄底 / 费用课程红虚线（增量 dq）
    */
   legendMode: { type: String, default: 'register' },
   /** 撑满父级高度，行高随可用空间放大 */
@@ -248,24 +248,39 @@ function applicationOpClass(slot) {
 }
 
 /**
- * 增量 cz：涉及费用（含重修）→ 红虚线 class
+ * 增量 dp：仅 hasFee → 红虚线（费用课程）；不再「重修必红」
  * @param {object} slot
  */
 function feeBorderClass(slot) {
-  const op = String(slot?.applicationOp || '').toLowerCase()
-  if (op === 'retake' || slot?.hasFee) return 'is-fee'
+  if (slot?.hasFee) return 'is-fee'
   return ''
+}
+
+/**
+ * 格子描边 class：增量 dq — 待定加课/重修无费用仅黄底（solid）；费用/拟退/本轮选择仍 dashed
+ * @param {object} slot
+ * @param {string} opClass applicationOpClass 结果
+ * @param {string} feeClass feeBorderClass 结果
+ */
+function strokeClass(slot, opClass, feeClass) {
+  const layer = slot.layer || (slot.preview ? 'preview' : 'confirmed')
+  // 费用课程：红虚线
+  if (feeClass) return 'is-dashed'
+  // 拟退：灰虚线
+  if (opClass === 'is-op-drop') return 'is-dashed'
+  // 待定加课/重修无费用：仅黄底，无虚线（增量 dq）
+  if (opClass === 'is-op-add' || opClass === 'is-op-retake') return 'is-solid'
+  // 在线选课本轮选择等：保留黄虚
+  if (slot.stroke === 'dashed' || layer === 'preview') return 'is-dashed'
+  return 'is-solid'
 }
 
 function blockClass(slot) {
   const layer = slot.layer || (slot.preview ? 'preview' : 'confirmed')
-  const stroke =
-    slot.stroke === 'dashed' || layer === 'preview' || applicationOpClass(slot)
-      ? 'is-dashed'
-      : 'is-solid'
   const stacked = slot.laneCount > 1 ? 'is-narrow' : ''
   const op = applicationOpClass(slot)
   const fee = feeBorderClass(slot)
+  const stroke = strokeClass(slot, op, fee)
   if (layer === 'required') return ['cell-block', 'is-required', stroke, stacked, op, fee]
   if (layer === 'preview') return ['cell-block', 'is-preview', stroke, stacked, op, fee]
   // 旧 other/application/admin：我的课程并入选修色
@@ -317,9 +332,14 @@ function blockTitle(slot) {
 
 function layerLabel(slot) {
   const op = String(slot?.applicationOp || '').toLowerCase()
-  if (op === 'add') return t('courseRegistration.student.scheduleLegendAppAdd')
+  // 增量 dp：费用课程 / 待定申请（加课·重修统一）
+  if (slot?.hasFee && (op === 'add' || op === 'retake' || op === 'drop')) {
+    return t('courseRegistration.student.scheduleLegendFeeCourse')
+  }
+  if (op === 'add' || op === 'retake') {
+    return t('courseRegistration.student.scheduleLegendAppPending')
+  }
   if (op === 'drop') return t('courseRegistration.student.scheduleLegendAppDrop')
-  if (op === 'retake') return t('courseRegistration.student.scheduleLegendAppRetake')
   const layer = slot.layer || (slot.preview ? 'preview' : 'confirmed')
   if (layer === 'required') return t('courseRegistration.student.scheduleLegendRequired')
   if (layer === 'preview') return t('courseRegistration.student.scheduleLegendPreview')
@@ -397,14 +417,15 @@ function conflictTip(slot) {
             t('courseRegistration.student.scheduleLegendElective')
           }}
         </li>
+        <!-- 增量 dq：待定仅黄底；费用红虚 -->
         <li>
-          <span class="lg-swatch is-op-add is-dashed" />{{
-            t('courseRegistration.student.scheduleLegendAppAdd')
+          <span class="lg-swatch is-op-pending is-solid" />{{
+            t('courseRegistration.student.scheduleLegendAppPending')
           }}
         </li>
         <li>
-          <span class="lg-swatch is-op-retake is-dashed" />{{
-            t('courseRegistration.student.scheduleLegendAppRetake')
+          <span class="lg-swatch is-fee is-dashed" />{{
+            t('courseRegistration.student.scheduleLegendFeeCourse')
           }}
         </li>
       </template>
@@ -822,12 +843,22 @@ function conflictTip(slot) {
 }
 
 /*
- * 增量 cz/db/de：未确定一律黄底，靠边框区分是否缴费
- * - 无费用加课 / 本轮选择：浅黄底 + 粗琥珀虚线
- * - 重修 / 涉及费用：浅黄底 + 加深红虚线（增量 de：不再用浅红底）
+ * 增量 dq：
+ * - 待定申请（加课/重修无费用）：浅黄底，无虚线描边
+ * - 费用课程（hasFee）：浅黄底 + 红虚线
+ * - 本轮选择（register preview）：仍浅黄底 + 黄/琥珀虚线
+ * @deprecated dp 待定曾用黄虚线；dq 改为仅黄底
  */
-.cell-block.is-preview.is-dashed:not(.is-fee),
-.cell-block.is-dashed.is-op-add:not(.is-fee) {
+.cell-block.is-solid.is-op-add:not(.is-fee),
+.cell-block.is-solid.is-op-retake:not(.is-fee) {
+  z-index: 2;
+  background: #fef9c3;
+  color: #713f12;
+  border: none;
+  box-shadow: none;
+}
+
+.cell-block.is-preview.is-dashed:not(.is-fee) {
   z-index: 2;
   background: #fef9c3;
   color: #713f12;
@@ -835,9 +866,9 @@ function conflictTip(slot) {
   box-shadow: none;
 }
 
-.cell-block.is-dashed.is-op-retake,
 .cell-block.is-dashed.is-fee,
-.cell-block.is-preview.is-dashed.is-fee {
+.cell-block.is-preview.is-dashed.is-fee,
+.cell-block.is-solid.is-fee {
   z-index: 2;
   background: #fef9c3;
   color: #713f12;
@@ -846,7 +877,7 @@ function conflictTip(slot) {
 }
 
 /*
- * @deprecated 增量 cz 前：无 op 的虚线曾用绿底；现并入无费用浅黄粗琥珀
+ * @deprecated 增量 cz 前：无 op 的虚线曾用绿底；现并入本轮选择黄虚
  */
 .cell-block.is-required.is-dashed:not(.is-op-add):not(.is-op-drop):not(.is-op-retake):not(.is-fee),
 .cell-block.is-confirmed.is-dashed:not(.is-op-add):not(.is-op-drop):not(.is-op-retake):not(.is-fee) {
@@ -862,7 +893,12 @@ function conflictTip(slot) {
   opacity: 0.88;
 }
 
-/* 图例 db/de：加课浅黄粗琥珀；重修/费用浅黄底+粗红虚线 */
+/* 图例 dq：待定仅黄底；费用红虚 */
+.lg-swatch.is-op-pending.is-solid {
+  background: #fef9c3;
+  border: 1px solid #fde68a;
+}
+
 .lg-swatch.is-op-add.is-dashed {
   background: #fef9c3;
   border: 3px dashed #d97706;
@@ -873,6 +909,7 @@ function conflictTip(slot) {
   border: 2px dashed #9ca3af;
 }
 
+.lg-swatch.is-fee.is-dashed,
 .lg-swatch.is-op-retake.is-dashed {
   background: #fef9c3;
   border: 3px dashed #ef4444;

@@ -2433,7 +2433,7 @@ export default {
       dropBelowMinInlineSep: ', ',
       capacityHint: 'Add applications cannot exceed original section capacity; whitelist does not auto-approve or skip fees.',
       formHint:
-        '① Create flow: select student(s) first, then configure permissions.\n② Left column shows the application window and in-window exceptions (section switch, prereq waiver, paid graduation-excess electives, drop below 12, future mandatory/elective)—no extension hours.\n③ Right column “Allow Add/Drop/Retake applications” is out-of-window extension access (unchecked by default; set extension duration when enabled); its only second-level options are Can Add / Can Drop / Can Retake.\n④ “Course prereq waiver” selects the target course whose prerequisites are waived (not the prerequisite courses themselves); applies only to add applications; online registration still checks prerequisites.\n⑤ “Allow paid elective adds beyond graduation credits” requires GE/ME paid-credit amounts and ME course-group categories; bill only the excess over graduation remaining, capped by the whitelist allowance.\n⑥ “Allow add application for future-term mandatory courses” requires selecting course+section pairs in the block below; only listed sections enter the add pool.\n⑦ “Allow add application for future-term elective courses” requires GE and ME credit amounts and at least one ME course-group category.\n⑧ “Allow Drop below 12-credit minimum” applies to Drop-only applications; when enabled, set a credit floor X and post-drop credits must be ≥ X.',
+        '① Create flow: select student(s) first, then configure permissions.\n② Left column shows the application window and in-window exceptions (section switch, prereq waiver, paid graduation-excess electives, drop below 12, future mandatory/elective)—no extension hours.\n③ Right column “Allow Add/Drop/Retake applications” is out-of-window extension access (unchecked by default; set extension duration when enabled); its only second-level options are Can Add / Can Drop / Can Retake.\n④ “Course prereq waiver” selects the target course whose prerequisites are waived (not the prerequisite courses themselves); applies only to add applications; online registration still checks prerequisites. Choose Concurrent (this term select unmet prereqs together with the advanced course) or Deferred (this term advanced first; unmet prereqs later).\n⑤ “Allow paid elective adds beyond graduation credits” requires GE/ME paid-credit amounts and ME course-group categories; bill only the excess over graduation remaining, capped by the whitelist allowance.\n⑥ “Allow add application for future-term mandatory courses” requires selecting course+section pairs in the block below; only listed sections enter the add pool.\n⑦ “Allow add application for future-term elective courses” requires GE and ME credit amounts and at least one ME course-group category.\n⑧ “Allow Drop below 12-credit minimum” applies to Drop-only applications; when enabled, set a credit floor X and post-drop credits must be ≥ X.',
       futureElectiveConfigLabel: 'Future-term elective allowance',
       futureElectiveGeGroupHint:
         'GE: all general electives in the student’s selectable scope form one large group; enter credits only.',
@@ -2509,6 +2509,16 @@ export default {
       prereqSelectAllPage: 'Select all on this page',
       prereqValidUntil: 'Prereq waiver academic session',
       prereqValidUntilHint: '',
+      /** Increment br: prereq waiver mode */
+      prereqWaiverMode: 'Waiver setting',
+      prereqWaiverModeConcurrent: 'Concurrent',
+      prereqWaiverModeConcurrentHint:
+        'This term, select unmet prerequisite(s) together with the advanced course',
+      prereqWaiverModeDeferred: 'Deferred',
+      prereqWaiverModeDeferredHint:
+        'This term, select the advanced course first; select unmet prerequisite(s) later',
+      prereqWaiverModeConcurrentShort: 'Concurrent',
+      prereqWaiverModeDeferredShort: 'Deferred',
       perm: {
         supplement: 'Allow Add/Drop/Retake applications',
         canAdd: 'Can Add',
@@ -2523,7 +2533,13 @@ export default {
           'Allow paid elective adds beyond graduation credits',
         allowDropBelowCreditMin: 'Allow Drop below 12-credit minimum',
         allowCoreSectionSwitch: 'Allow same-term CORE add/drop section switch',
+        /** Increment bp: concurrent courses during internship */
+        allowInternshipConcurrentCourses:
+          'Allow taking other courses during internship',
       },
+      internshipConcurrentPickTitle: 'Select sections allowed during internship',
+      internshipConcurrentSectionsRequired:
+        'Select at least one section allowed during internship',
     },
     result: {
       tabStudent: 'Student Dimension',
@@ -3581,10 +3597,15 @@ export default {
         dColCode: 'Course Code',
         dColName: 'Course Title',
         dColCredits: 'Credits',
-        dColGrade: 'Grade',
         dColGp: 'GP',
         dColStatus: 'Status',
+        /** Increment bt: study mode (normal / retake F / retake M) */
+        dColStudyMode: 'Study Mode',
+        /** @deprecated Increment bt: grade column removed from detail */
+        dColGrade: 'Grade',
+        /** @deprecated Increment bt: attempt column removed */
         dColAttempt: 'Attempt',
+        /** @deprecated Increment bt: remark column removed */
         dColRemark: 'Remark',
         dColGpa: 'GPA',
         sessionCredits: 'Session credits total: {n}',
@@ -3818,6 +3839,18 @@ export default {
       fieldLecturers: 'Lecturer(s)',
       fieldCredits: 'Credits',
       fieldAddTotalCredits: 'Total add credits',
+      fieldDropRefundNeed: 'Refund required',
+      dropRefundNeedNo: 'No',
+      /** Increment dr: internship vs add/retake */
+      internshipBlocksAdd:
+        'You already have an internship this term and cannot add "{course}". To take it, open whitelist “courses during internship” and include it in the allowed list.',
+      internshipBlocksRetake:
+        'You already have an internship this term and cannot retake "{course}". To take it, open whitelist “courses during internship” and include it in the allowed list.',
+      internshipMustDropOthersFirst:
+        'Before adding/retaking internship, drop other courses this term first ({courses}).',
+      /** Increment ds: concurrent prereq waiver */
+      prereqWaiverConcurrentRequired:
+        'Whitelist is Concurrent: this term must select unmet prerequisite(s) together with the advanced course. Adding "{course}" still needs ({prereqs}); add them on the same application or keep them enrolled.',
       fieldDropTotalCredits: 'Total drop credits',
       fieldDropMandatoryCredits: 'Drop required-course credits (cr)',
       fieldDropMeCredits: 'Drop ME credits (cr)',
@@ -4099,6 +4132,9 @@ export default {
       // Increment bz: add/drop split pane drag handle
       splitPaneDragLabel: 'Resize left and right panes',
       splitPaneDragHint: 'Drag to resize; double-click to reset',
+      /** Increment dp: collapse / expand left schedule pane */
+      splitPaneCollapse: 'Collapse left schedule panel',
+      splitPaneExpand: 'Expand left schedule panel',
       applicationSchedulePreviewTitle: 'Course Preview',
       /** Drop remove blocked when add/retake depends on the freed slot/credits */
       dropRemoveBlockedTip: 'Remove {courses} first, then remove this drop',
@@ -4112,9 +4148,15 @@ export default {
       /** Increment ag: disclaimer on application course-preview drawer footer (left) */
       applicationSchedulePreviewFooterHint:
         'This preview shows the expected result of this application only; the actual timetable follows the approval outcome.',
-      scheduleLegendAppAdd: 'Add Application (yellow dashed)',
+      /** @deprecated dq: pending is yellow fill only; keep keys for old refs */
+      scheduleLegendAppAdd: 'Pending application (yellow fill)',
       scheduleLegendAppDrop: 'Drop Application (dashed)',
-      scheduleLegendAppRetake: 'Retake Application (red dashed)',
+      /** @deprecated dp/dq: retake no longer separate red legend */
+      scheduleLegendAppRetake: 'Pending application (yellow fill)',
+      /** Increment dq: pending add/retake (yellow fill, no dashed) */
+      scheduleLegendAppPending: 'Pending application (yellow fill)',
+      /** Increment dp: fee course (red dashed) */
+      scheduleLegendFeeCourse: 'Fee course (red dashed)',
       /** @deprecated aw: add/drop My Schedule drawer no longer shows this; keep empty */
       schedulePreviewAddDropHint: '',
       schedulePreviewPreselectHint:
